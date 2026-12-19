@@ -1,0 +1,109 @@
+name: Android Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      HAS_RELEASE_KEY: ${{ secrets.PHONE_KEYSTORE_BASE64 != '' }}
+    defaults:
+      run:
+        working-directory: Phone
+
+    steps:
+    - name: Clone repository
+      uses: actions/checkout@v7
+      with:
+        path: Phone
+    # Phone builds SpamWall's client library from a checkout next to it (see settings.gradle.kts).
+    - name: Clone SpamWall
+      uses: actions/checkout@v7
+      with:
+        repository: jayveerraj/SpamWall
+        path: SpamWall
+    - name: Set up JDK 21
+      uses: actions/setup-java@v6
+      with:
+        java-version: "21"
+        distribution: "temurin"
+        cache: gradle
+    - name: Grant execute permission for gradlew
+      run: chmod +x gradlew
+    - name: Run unit tests and lint
+      run: ./gradlew :app:testDebugUnitTest :app:lintRelease
+
+    - name: Build release APK
+      if: env.HAS_RELEASE_KEY != 'true'
+      run: ./gradlew :app:assembleRelease
+    # Only runs where the signing key secrets exist (not for pull requests from forks).
+    - name: Build signed release APK
+      env:
+        PHONE_KEYSTORE_BASE64: ${{ secrets.PHONE_KEYSTORE_BASE64 }}
+        PHONE_KEYSTORE_PASSWORD: ${{ secrets.PHONE_KEYSTORE_PASSWORD }}
+        PHONE_KEY_ALIAS: ${{ secrets.PHONE_KEY_ALIAS }}
+      if: env.HAS_RELEASE_KEY == 'true'
+      run: |
+        export PHONE_KEYSTORE_FILE="$RUNNER_TEMP/phone-release.p12"
+        echo "$PHONE_KEYSTORE_BASE64" | base64 --decode > "$PHONE_KEYSTORE_FILE"
+        ./gradlew :app:assembleRelease
+        rm -f "$PHONE_KEYSTORE_FILE"
+    - name: Upload release APK artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: Phone-release
+        path: ./Phone/app/build/outputs/apk/release/*.apk
+
+  # Keeps one rolling release with the newest signed APK, so it can always be downloaded from
+  # https://github.com/jayveerraj/Phone/releases/latest/download/Phone.apk
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-latest-build
+
+    steps:
+    - name: Clone repository with history
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+        path: src
+    - name: Download release APK artifact
+      uses: actions/download-artifact@v8
+      with:
+        name: Phone-release
+    # Unsigned builds are named app-release-unsigned.apk, so this also stops them from being published.
+    - name: Check APK signature
+      run: |
+        APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner"
+        "$APKSIGNER" verify app-release.apk
+        mv app-release.apk Phone.apk
+    - name: Update the latest-build release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        VERSION="$("$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)aapt2" dump badging Phone.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -n 1)"
+        # Lists the commits since the APK in the previous latest-build release.
+        PREV="$(git -C src rev-parse -q --verify 'refs/tags/latest-build^{commit}' || true)"
+        if [ -n "$PREV" ] && git -C src merge-base --is-ancestor "$PREV" "$GITHUB_SHA"; then
+          CHANGES="$(git -C src log --no-merges --format='- %s' "$PREV..$GITHUB_SHA")"
+        else
+          CHANGES="$(git -C src log --no-merges --format='- %s' -n 20 "$GITHUB_SHA")"
+        fi
+        TITLE="Version $VERSION"
+        NOTES="$(printf '## Changes\n%s\n\nSigned release APK built from %s by %s/%s/actions/runs/%s' "${CHANGES:-- No changes}" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+        if gh release view latest-build > /dev/null 2>&1; then
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/latest-build" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+          gh release upload latest-build Phone.apk --clobber
+          gh release edit latest-build --title "$TITLE" --notes "$NOTES" --latest
+        else
+          gh release create latest-build Phone.apk --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest
+        fi

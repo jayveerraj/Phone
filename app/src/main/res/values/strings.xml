@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phone</string>
+    <string name="call_screen">Call</string>
+
+    <!-- Tabs and navigation -->
+    <string name="tab_favorites">Favorites</string>
+    <string name="tab_recents">Recents</string>
+    <string name="tab_contacts">Contacts</string>
+    <string name="dialpad">Dialpad</string>
+    <string name="settings">Settings</string>
+    <string name="recordings">Recordings</string>
+    <string name="blocked_numbers">Blocked numbers</string>
+    <string name="more">More options</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="clear">Clear</string>
+
+    <!-- Setup -->
+    <string name="setup_default_title">Make Phone your phone app</string>
+    <string name="setup_default_text">Phone needs to be the default phone app to show calls full screen, record and block.</string>
+    <string name="setup_default_button">Set as default</string>
+    <string name="setup_permissions_title">Allow access</string>
+    <string name="setup_permissions_text">Phone needs your contacts and call history to show who is calling.</string>
+    <string name="setup_permissions_button">Allow</string>
+    <string name="setup_notifications_title">Turn on notifications</string>
+    <string name="setup_notifications_text">Without notifications, Android can\'t show incoming calls while the phone is locked.</string>
+    <string name="setup_full_screen_title">Allow full screen calls</string>
+    <string name="setup_full_screen_text">Lets incoming calls fill the screen over the lock screen, instead of a small banner.</string>
+    <string name="open_settings">Open settings</string>
+
+    <!-- Call states -->
+    <string name="status_incoming">Incoming call</string>
+    <string name="status_incoming_spam">Incoming call · Possible spam</string>
+    <string name="status_dialing">Calling…</string>
+    <string name="status_on_hold">On hold</string>
+    <string name="status_ongoing">Ongoing call</string>
+    <string name="status_ended">Call ended</string>
+    <string name="unknown_caller">Unknown caller</string>
+    <string name="conference_call">Conference call</string>
+    <plurals name="conference_people">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d people</item>
+    </plurals>
+    <string name="choose_sim">Choose a SIM</string>
+    <string name="return_to_call">Return</string>
+
+    <!-- Call screen -->
+    <string name="answer">Answer</string>
+    <string name="decline">Decline</string>
+    <string name="slide_to_answer">slide to answer</string>
+    <string name="message">Message</string>
+    <string name="silence">Silence</string>
+    <string name="block">Block</string>
+    <string name="hold_and_answer">Hold &amp; answer</string>
+    <string name="end_and_answer">End &amp; answer</string>
+    <string name="mute">Mute</string>
+    <string name="keypad">Keypad</string>
+    <string name="hide_keypad">Hide keypad</string>
+    <string name="speaker">Speaker</string>
+    <string name="audio">Audio</string>
+    <string name="route_phone">Phone</string>
+    <string name="route_headset">Headset</string>
+    <string name="route_bluetooth">Bluetooth</string>
+    <string name="hold">Hold</string>
+    <string name="add_call">Add call</string>
+    <string name="swap">Swap</string>
+    <string name="merge">Merge</string>
+    <string name="record">Record</string>
+    <string name="stop_recording">Stop recording</string>
+    <string name="end_call">End call</string>
+    <string name="cancel_call">Cancel</string>
+    <string name="block_caller_title">Block this caller?</string>
+    <string name="block_caller_text">%1$s will be blocked and this call declined.</string>
+    <string name="reply_sent">Reply sent</string>
+    <string name="whatsapp_missing">WhatsApp isn\'t installed</string>
+
+    <!-- Recording -->
+    <string name="recording_since">Recording %1$s</string>
+    <string name="recording_silenced">This phone gives the recorder silence during calls. Try another sound source in Settings, or the speaker.</string>
+    <string name="recording_failed_permission">Can\'t record: microphone access is off</string>
+    <string name="recording_failed_background">Recording starts when you open this screen</string>
+    <string name="recording_failed">Recording failed to start</string>
+    <string name="recording_notification_title">Recording call</string>
+    <string name="recorded">Recorded</string>
+    <string name="play_recording">Play recording</string>
+    <string name="stop">Stop</string>
+    <string name="share">Share</string>
+    <string name="delete_recording_title">Delete this recording?</string>
+    <string name="recordings_empty_title">No recordings yet</string>
+    <string name="recordings_empty_text">Recorded calls are saved in %1$s.</string>
+    <string name="recordings_folder">Saved in %1$s</string>
+
+    <!-- Quick replies -->
+    <string name="quick_replies">Quick replies</string>
+    <string name="quick_replies_text">Send one of these instead of answering. SMS replies go out right away; WhatsApp opens the chat with the reply typed in.</string>
+    <plurals name="quick_replies_count">
+        <item quantity="one">%d reply</item>
+        <item quantity="other">%d replies</item>
+    </plurals>
+    <string name="write_reply">Write a reply</string>
+    <string name="send_sms">Send by SMS</string>
+    <string name="send_whatsapp">Send on WhatsApp</string>
+    <string name="add_reply">Add reply</string>
+    <string name="edit_reply">Edit reply</string>
+    <string name="reset_replies">Reset to defaults</string>
+    <string name="save">Save</string>
+    <string-array name="default_quick_replies">
+        <item>Can\'t talk now. I\'ll call you back.</item>
+        <item>I\'m in a meeting. I\'ll call you later.</item>
+        <item>I\'m driving. I\'ll call you back soon.</item>
+        <item>Please send me a message.</item>
+        <item>On my way.</item>
+    </string-array>
+
+    <!-- Recents -->
+    <string name="filter_all">All</string>
+    <string name="filter_missed">Missed</string>
+    <string name="recents_empty_title">No calls yet</string>
+    <string name="recents_empty_text">Calls you make and receive show up here.</string>
+    <string name="recents_permission_title">Call history is hidden</string>
+    <string name="recents_permission_text">Allow Phone to read the call history to see your recent calls.</string>
+    <string name="call">Call</string>
+    <string name="view_contact">Contact</string>
+    <string name="add_contact">Add contact</string>
+    <string name="copy_number">Copy</string>
+    <string name="copied">Number copied</string>
+    <string name="delete">Delete</string>
+    <string name="block_number_title">Block this number?</string>
+    <string name="block_number_text">Calls from %1$s won\'t ring anymore.</string>
+
+    <!-- Contacts -->
+    <string name="search_contacts">Search contacts and numbers</string>
+    <string name="new_contact">New contact</string>
+    <string name="contacts_empty_title">No contacts found</string>
+    <string name="contacts_empty_text">Contacts with a phone number show up here.</string>
+    <string name="contacts_permission_title">Contacts are hidden</string>
+    <string name="contacts_permission_text">Allow Phone to read your contacts to see them here.</string>
+    <string name="favorites_empty_title">No favorites yet</string>
+    <string name="favorites_empty_text">Star contacts in your contacts app to call them with one tap.</string>
+    <string name="edit">Edit</string>
+
+    <!-- Dialpad -->
+    <string name="backspace">Delete digit</string>
+    <string name="sim_default">Default SIM</string>
+    <string name="call_failed">The call couldn\'t be started</string>
+    <string name="no_app_found">No app can do this</string>
+
+    <!-- Blocking -->
+    <string name="blocked_spamwall">Blocked, and added to your SpamWall rules</string>
+    <string name="blocked_system">Blocked</string>
+    <string name="block_failed">Couldn\'t block. Make Phone your default phone app first.</string>
+    <string name="spamwall_rule_label">Blocked in Phone</string>
+    <string name="spam_blocked">Blocked by SpamWall</string>
+    <string name="spam_silenced">Silenced by SpamWall</string>
+    <string name="spam_with_label">%1$s: %2$s</string>
+    <string name="blocked_intro">Calls and messages from these numbers are blocked by Android, for every app.</string>
+    <string name="blocked_intro_spamwall">Calls and messages from these numbers are blocked by Android. Numbers you block in Phone are also added to your SpamWall rules; unblocking here doesn\'t remove those rules.</string>
+    <string name="blocked_needs_default">Only the default phone app can see and change the blocked numbers.</string>
+    <string name="blocked_empty_title">No blocked numbers</string>
+    <string name="blocked_empty_text">Block a number from Recents, a contact or an incoming call.</string>
+    <string name="add_blocked_hint">Number to block</string>
+    <string name="unblock">Unblock</string>
+    <string name="open_spamwall">Open SpamWall</string>
+
+    <!-- Settings -->
+    <string name="section_incoming">Incoming calls</string>
+    <string name="always_full_screen">Always full screen</string>
+    <string name="always_full_screen_text">Show the call screen even while you use another app. Off: a banner at the top while the phone is unlocked.</string>
+    <string name="default_phone_app">Default phone app</string>
+    <string name="notifications">Notifications</string>
+    <string name="full_screen_access">Full screen access</string>
+    <string name="status_ok">On</string>
+    <string name="fix">Fix</string>
+    <string name="section_recording">Call recording</string>
+    <string name="auto_record">Auto-record calls</string>
+    <string name="auto_record_text">Starts recording the moment a call connects, so you never have to start it during the call.</string>
+    <string name="record_incoming">Incoming calls only</string>
+    <string name="record_all">All calls</string>
+    <string name="record_source">Sound source</string>
+    <string name="source_mic">Microphone</string>
+    <string name="source_voice_recognition">Voice recognition</string>
+    <string name="source_voice_communication">Voice call</string>
+    <string name="source_camcorder">Camcorder</string>
+    <string name="recordings_text">Listen, share or delete recorded calls</string>
+    <string name="recording_note">Phone records from the microphone. Android keeps the call audio itself for the phone maker\'s own app, so depending on your phone a recording holds both voices, mostly yours, or silence; Phone tells you when it\'s silence. The speaker helps. Check the law where you live: some places require telling the other person.</string>
+    <string name="section_messages">Messages</string>
+    <string name="section_blocking">Blocking and spam</string>
+    <string name="spamwall_missing">Get SpamWall</string>
+    <string name="spamwall_missing_text">Offline spam blocking with number series, country and shared list rules.</string>
+    <string name="spamwall_connect">Connect SpamWall</string>
+    <string name="spamwall_connect_text">See which calls are spam and add blocked numbers to your SpamWall rules.</string>
+    <string name="spamwall_connected">SpamWall connected</string>
+    <string name="spamwall_connected_text">Spam calls are labelled; blocked numbers are added to your rules.</string>
+    <string name="blocked_numbers_text">Numbers Android blocks for every app</string>
+    <string name="section_dialpad">Dialpad</string>
+    <string name="dialpad_tones">Dialpad tones</string>
+    <string name="section_about">About</string>
+    <string name="version">Version %1$s · Source code</string>
+    <string name="credits">Free software under the GPL-3.0. Ideas from Fossify Phone (GPL-3.0); icons from Material Design (Apache 2.0).</string>
+
+    <!-- Notification channels -->
+    <string name="channel_incoming">Incoming calls</string>
+    <string name="channel_ongoing">Ongoing calls</string>
+    <string name="channel_recording">Call recording</string>
+</resources>
