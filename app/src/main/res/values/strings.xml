@@ -37,6 +37,15 @@
     <string name="status_ongoing">Ongoing call</string>
     <string name="status_ended">Call ended</string>
     <string name="unknown_caller">Unknown caller</string>
+    <string name="kind_telemarketer">Telemarketer (140 series)</string>
+    <string name="kind_financial_service">Bank or financial service (1600 series)</string>
+    <string name="kind_international">International call</string>
+    <string name="kind_international_from">International call · %1$s</string>
+    <string name="no_previous_calls">No previous calls</string>
+    <plurals name="previous_calls">
+        <item quantity="one">%1$d previous call · last %2$s</item>
+        <item quantity="other">%1$d previous calls · last %2$s</item>
+    </plurals>
     <string name="conference_call">Conference call</string>
     <plurals name="conference_people">
         <item quantity="one">%d person</item>
@@ -191,6 +200,8 @@
     <string name="section_incoming">Incoming calls</string>
     <string name="always_full_screen">Always full screen</string>
     <string name="always_full_screen_text">Show the call screen even while you use another app. Off: a banner at the top while the phone is unlocked.</string>
+    <string name="network_name_for_contacts">Network name for contacts</string>
+    <string name="network_name_for_contacts_text">For saved contacts too, show the caller name your network sends, in small text under the contact\'s name. Only when the network sends one.</string>
     <string name="default_phone_app">Default phone app</string>
     <string name="notifications">Notifications</string>
     <string name="full_screen_access">Full screen access</string>

@@ -235,6 +235,7 @@ object Notifications {
     fun displayName(context: Context, call: CallUi): String = when {
         call.conference -> context.getString(R.string.conference_call)
         call.caller != null -> call.caller.name
+        call.networkName != null -> call.networkName
         call.hidden -> context.getString(R.string.unknown_caller)
         else -> Messaging.format(context, call.number.orEmpty())
     }

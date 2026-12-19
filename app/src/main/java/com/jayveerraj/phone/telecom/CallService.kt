@@ -9,6 +9,12 @@ import android.telecom.CallAudioState
 import android.telecom.InCallService
 import com.jayveerraj.phone.app
 import com.jayveerraj.phone.call.CallActivity
+import com.jayveerraj.phone.data.CallHistory
+import com.jayveerraj.phone.data.CallLogRepository
+import com.jayveerraj.phone.data.CallerInfo
+import com.jayveerraj.phone.data.Messaging
+import com.jayveerraj.phone.data.NumberKind
+import com.jayveerraj.phone.data.SpamLabel
 import com.jayveerraj.phone.recording.CallRecorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -94,23 +100,31 @@ class CallService : InCallService() {
         return keyguard.isKeyguardLocked || !power.isInteractive
     }
 
-    /** Looks the caller up in the contacts and, for others, asks SpamWall what it knows. */
+    /**
+     * Looks the caller up in the contacts and, for others, asks SpamWall what it knows and checks
+     * the number's series. Incoming calls also get the earlier calls with the number.
+     */
     private fun identify(call: Call) {
         val number = call.details.number() ?: return
+        val isIncoming = call.details.callDirection == Call.Details.DIRECTION_INCOMING
         scope.launch {
-            val (info, spam) = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO) {
                 val info = app.contacts.lookup(number)
-                val spam = if (info == null && call.details.callDirection == Call.Details.DIRECTION_INCOMING) {
+                val spam = if (info == null && isIncoming) {
                     app.spamWall.refresh()
                     app.spamWall.labelFor(number)
                 } else {
                     null
                 }
-                info to spam
+                val kind = if (info == null) NumberKind.of(number, Messaging.countryIso(this@CallService)) else null
+                val history = if (isIncoming) CallLogRepository(this@CallService).history(number) else null
+                Identity(info, spam, kind, history)
             }
-            CallManager.setCaller(call, info, spam)
+            CallManager.setCaller(call, result.info, result.spam, result.kind, result.history)
         }
     }
+
+    private data class Identity(val info: CallerInfo?, val spam: SpamLabel?, val kind: NumberKind?, val history: CallHistory?)
 
     private fun updateNotification(state: PhoneState) {
         val primary = state.primary

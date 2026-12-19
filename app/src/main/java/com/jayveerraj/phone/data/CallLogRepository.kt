@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.provider.CallLog.Calls
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
@@ -42,6 +43,24 @@ class CallLogRepository(private val context: Context) {
             }
         }
         entries
+    }
+
+    /** Earlier calls with [number], newest first; null without the permission. Blocking. */
+    fun history(number: String): CallHistory? {
+        if (!hasPermission() || number.isBlank()) return null
+        return runCatching {
+            val uri = Uri.withAppendedPath(Calls.CONTENT_FILTER_URI, Uri.encode(number))
+            context.contentResolver.query(uri, arrayOf(Calls.NUMBER, Calls.DATE), null, null, "${Calls.DATE} DESC")?.use { c ->
+                var count = 0
+                var last = 0L
+                while (c.moveToNext()) {
+                    if (!Numbers.same(c.getString(0), number)) continue
+                    if (count == 0) last = c.getLong(1)
+                    count++
+                }
+                CallHistory(count, last)
+            }
+        }.getOrNull()
     }
 
     suspend fun delete(ids: List<Long>): Boolean = withContext(Dispatchers.IO) {

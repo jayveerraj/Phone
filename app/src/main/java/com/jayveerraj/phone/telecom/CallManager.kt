@@ -10,7 +10,9 @@ import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import androidx.core.os.BundleCompat
+import com.jayveerraj.phone.data.CallHistory
 import com.jayveerraj.phone.data.CallerInfo
+import com.jayveerraj.phone.data.NumberKind
 import com.jayveerraj.phone.data.SpamLabel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +35,13 @@ data class CallUi(
     val canMergeConference: Boolean,
     val canSwapConference: Boolean,
     val caller: CallerInfo?,
+    /** The caller name the network sends (CNAP), when it does and allows showing it. */
+    val networkName: String?,
     val spam: SpamLabel?,
+    /** What the number's series says (140, 1600, from abroad); only looked up for callers not in contacts. */
+    val kind: NumberKind?,
+    /** Earlier calls with this number; only looked up for incoming calls. */
+    val history: CallHistory?,
     val disconnectLabel: String?,
 ) {
     val ringing: Boolean get() = state == Call.STATE_RINGING
@@ -81,6 +89,8 @@ object CallManager {
     private val calls = mutableListOf<Call>()
     private val callers = HashMap<Call, CallerInfo?>()
     private val spam = HashMap<Call, SpamLabel?>()
+    private val kinds = HashMap<Call, NumberKind?>()
+    private val histories = HashMap<Call, CallHistory?>()
     private val incoming = HashSet<Call>()
     private val main = Handler(Looper.getMainLooper())
 
@@ -113,14 +123,18 @@ object CallManager {
         calls.remove(call)
         callers.remove(call)
         spam.remove(call)
+        kinds.remove(call)
+        histories.remove(call)
         incoming.remove(call)
         publish()
     }
 
-    internal fun setCaller(call: Call, info: CallerInfo?, label: SpamLabel?) {
+    internal fun setCaller(call: Call, info: CallerInfo?, label: SpamLabel?, kind: NumberKind?, history: CallHistory?) {
         if (call !in calls) return
         callers[call] = info
         spam[call] = label
+        kinds[call] = kind
+        histories[call] = history
         publish()
     }
 
@@ -156,7 +170,10 @@ object CallManager {
             canMergeConference = call.conferenceableCalls.isNotEmpty() || details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE),
             canSwapConference = details.can(Call.Details.CAPABILITY_SWAP_CONFERENCE),
             caller = callers[call],
+            networkName = details.networkName(),
             spam = spam[call],
+            kind = kinds[call],
+            history = histories[call],
             disconnectLabel = details.disconnectCause?.label?.toString()?.takeIf { it.isNotBlank() },
         )
     }
@@ -230,4 +247,10 @@ fun Call.stateCompat(): Int =
 fun Call.Details.number(): String? {
     val address: Uri? = handle ?: gatewayInfo?.originalAddress
     return address?.schemeSpecificPart?.takeIf { it.isNotBlank() }
+}
+
+/** The network's caller name (CNAP); null when missing, restricted, or just the number again. */
+fun Call.Details.networkName(): String? {
+    if (callerDisplayNamePresentation != TelecomManager.PRESENTATION_ALLOWED) return null
+    return callerDisplayName?.trim()?.takeIf { name -> name.any { it.isLetter() } }
 }

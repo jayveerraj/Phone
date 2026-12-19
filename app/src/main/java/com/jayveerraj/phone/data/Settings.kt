@@ -22,6 +22,8 @@ enum class RecordSource(val audioSource: Int) {
 data class SettingsState(
     /** Incoming calls open the full call screen even while the phone is unlocked and in use. */
     val alwaysFullScreen: Boolean = true,
+    /** Saved contacts also show the caller name the network sends, in small text under the contact's name. */
+    val networkNameForContacts: Boolean = false,
     val autoRecord: Boolean = false,
     val recordCalls: RecordCalls = RecordCalls.INCOMING,
     val recordSource: RecordSource = RecordSource.MIC,
@@ -43,6 +45,7 @@ class Settings(context: Context) {
         val next = transform(_state.value)
         prefs.edit {
             putBoolean(KEY_FULL_SCREEN, next.alwaysFullScreen)
+            putBoolean(KEY_NETWORK_NAME, next.networkNameForContacts)
             putBoolean(KEY_AUTO_RECORD, next.autoRecord)
             putString(KEY_RECORD_CALLS, next.recordCalls.name)
             putString(KEY_RECORD_SOURCE, next.recordSource.name)
@@ -59,6 +62,7 @@ class Settings(context: Context) {
         } ?: defaultReplies
         return SettingsState(
             alwaysFullScreen = prefs.getBoolean(KEY_FULL_SCREEN, defaults.alwaysFullScreen),
+            networkNameForContacts = prefs.getBoolean(KEY_NETWORK_NAME, defaults.networkNameForContacts),
             autoRecord = prefs.getBoolean(KEY_AUTO_RECORD, defaults.autoRecord),
             recordCalls = enumOr(prefs.getString(KEY_RECORD_CALLS, null), defaults.recordCalls),
             recordSource = enumOr(prefs.getString(KEY_RECORD_SOURCE, null), defaults.recordSource),
@@ -72,6 +76,7 @@ class Settings(context: Context) {
 
     private companion object {
         const val KEY_FULL_SCREEN = "always_full_screen"
+        const val KEY_NETWORK_NAME = "network_name_for_contacts"
         const val KEY_AUTO_RECORD = "auto_record"
         const val KEY_RECORD_CALLS = "record_calls"
         const val KEY_RECORD_SOURCE = "record_source"

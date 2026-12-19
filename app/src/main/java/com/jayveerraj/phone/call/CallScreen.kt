@@ -2,6 +2,7 @@ package com.jayveerraj.phone.call
 
 import android.app.KeyguardManager
 import android.telecom.CallAudioState
+import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
@@ -74,7 +75,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jayveerraj.phone.R
 import com.jayveerraj.phone.app
+import com.jayveerraj.phone.data.CallHistory
 import com.jayveerraj.phone.data.Messaging
+import com.jayveerraj.phone.data.NumberKind
 import com.jayveerraj.phone.data.Numbers
 import com.jayveerraj.phone.data.Sims
 import com.jayveerraj.phone.recording.CallRecorder
@@ -92,6 +95,7 @@ import com.jayveerraj.phone.ui.RemindMeDialog
 import com.jayveerraj.phone.ui.spamText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private val Background = Brush.verticalGradient(listOf(Color(0xFF0E1A14), Color(0xFF0B0F0D), Color(0xFF050706)))
@@ -134,8 +138,10 @@ fun CallScreen(actions: CallActions, onEnded: () -> Unit) {
 @Composable
 private fun CallerHeader(call: CallUi, ended: Boolean, recorder: RecorderState) {
     val context = LocalContext.current
+    val settings by context.app.settings.state.collectAsStateWithLifecycle()
     val name = Notifications.displayName(context, call)
     val sims = remember { Sims.list(context) }
+    val faded = Color.White.copy(alpha = 0.6f)
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 24.dp)) {
         Avatar(name = if (call.caller != null) name else null, photo = call.caller?.photo, size = 112.dp)
         Spacer(Modifier.height(20.dp))
@@ -146,12 +152,19 @@ private fun CallerHeader(call: CallUi, ended: Boolean, recorder: RecorderState) 
         val detail = when {
             call.conference -> pluralStringResource(R.plurals.conference_people, call.conferenceSize, call.conferenceSize)
             call.caller != null -> listOf(call.caller.label, Messaging.format(context, call.number.orEmpty())).filter { it.isNotBlank() }.joinToString(" · ")
+            call.networkName != null && !call.hidden -> Messaging.format(context, call.number.orEmpty())
             else -> null
         }
         detail?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(top = 4.dp)) }
+        if (call.caller != null && call.networkName != null && settings.networkNameForContacts) {
+            Text(
+                call.networkName, style = MaterialTheme.typography.bodySmall, color = faded,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
+            )
+        }
         if (sims.size > 1) {
             sims.firstOrNull { it.handle == call.account }?.let { sim ->
-                Text(sim.label, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
+                Text(sim.label, style = MaterialTheme.typography.labelLarge, color = faded, modifier = Modifier.padding(top = 4.dp))
             }
         }
         call.spam?.let { spam ->
@@ -163,10 +176,42 @@ private fun CallerHeader(call: CallUi, ended: Boolean, recorder: RecorderState) 
                 }
             }
         }
+        call.kind?.let { NumberKindChip(it) }
+        if (call.incoming && !call.conference) {
+            call.history?.let { Text(historyText(it), style = MaterialTheme.typography.bodySmall, color = faded, modifier = Modifier.padding(top = 8.dp)) }
+        }
         Spacer(Modifier.height(12.dp))
         Text(statusText(call, ended), style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f))
         if (!ended && !call.ringing) RecordingChip(recorder)
     }
+}
+
+/** 140 and international callers get a warning colour; 1600 (regulated financial services) a calm one. */
+@Composable
+private fun NumberKindChip(kind: NumberKind) {
+    val warning = kind !is NumberKind.FinancialService
+    val text = when (kind) {
+        NumberKind.Telemarketer -> stringResource(R.string.kind_telemarketer)
+        NumberKind.FinancialService -> stringResource(R.string.kind_financial_service)
+        is NumberKind.International -> kind.country
+            ?.let { runCatching { Locale.Builder().setRegion(it).build().displayCountry }.getOrNull()?.takeIf(String::isNotBlank) }
+            ?.let { stringResource(R.string.kind_international_from, it) }
+            ?: stringResource(R.string.kind_international)
+    }
+    Surface(
+        color = if (warning) Color(0x33FFB300) else Color(0x2E4CAF50),
+        contentColor = if (warning) Color(0xFFFFD54F) else Color(0xFFA5D6A7),
+        shape = CircleShape, modifier = Modifier.padding(top = 12.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+    }
+}
+
+@Composable
+private fun historyText(history: CallHistory): String {
+    if (history.count == 0) return stringResource(R.string.no_previous_calls)
+    val ago = DateUtils.getRelativeTimeSpanString(history.last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+    return pluralStringResource(R.plurals.previous_calls, history.count, history.count, ago)
 }
 
 @Composable

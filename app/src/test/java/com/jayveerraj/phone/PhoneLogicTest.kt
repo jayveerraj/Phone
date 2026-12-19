@@ -2,6 +2,7 @@ package com.jayveerraj.phone
 
 import android.provider.CallLog.Calls
 import com.jayveerraj.phone.data.CallEntry
+import com.jayveerraj.phone.data.NumberKind
 import com.jayveerraj.phone.data.Numbers
 import com.jayveerraj.phone.data.RecordCalls
 import com.jayveerraj.phone.data.Recents
@@ -55,6 +56,30 @@ class NumbersTest {
     fun initialsSkipNumbers() {
         assertEquals("AL", Numbers.initials("Ann Lee Smith"))
         assertEquals("", Numbers.initials("+91 98765"))
+    }
+
+    @Test
+    fun indianSeriesAreLabelledInAnyFormat() {
+        assertEquals(NumberKind.Telemarketer, NumberKind.of("+91 140 1234567", "in"))
+        assertEquals(NumberKind.Telemarketer, NumberKind.of("1401234567", "IN"))
+        assertEquals(NumberKind.FinancialService, NumberKind.of("+911600123456", "IN"))
+        assertEquals(NumberKind.FinancialService, NumberKind.of("00911600123456", "IN"))
+        assertNull(NumberKind.of("+91 98765 43210", "IN"))
+        assertNull(NumberKind.of("09876543210", "IN"))
+        // The series only mean something in India.
+        assertNull(NumberKind.of("1401234567", "US"))
+    }
+
+    @Test
+    fun callsFromAbroadNameTheMainCountryOfTheirCode() {
+        assertEquals(NumberKind.International("GB"), NumberKind.of("+44 7911 123456", "IN"))
+        assertEquals(NumberKind.International("PK"), NumberKind.of("0092 300 1234567", "IN"))
+        assertEquals(NumberKind.International("RU"), NumberKind.of("+7 912 345 6789", "IN"))
+        // +1 is shared by the US, Canada and the Caribbean.
+        assertEquals(NumberKind.International(null), NumberKind.of("+1 876 555 0100", "IN"))
+        assertEquals(NumberKind.International("IN"), NumberKind.of("011 91 98765 43210", "US"))
+        assertNull(NumberKind.of("+1 212 555 0100", "CA"))
+        assertNull(NumberKind.of("+44 7911 123456", "ZZ"))
     }
 }
 

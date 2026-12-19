@@ -81,6 +81,10 @@ fun SettingsScreen(viewModel: MainViewModel, setup: Setup, activity: MainActivit
                 stringResource(R.string.always_full_screen), stringResource(R.string.always_full_screen_text),
                 settings.alwaysFullScreen,
             ) { value -> store.update { it.copy(alwaysFullScreen = value) } }
+            SwitchRow(
+                stringResource(R.string.network_name_for_contacts), stringResource(R.string.network_name_for_contacts_text),
+                settings.networkNameForContacts,
+            ) { value -> store.update { it.copy(networkNameForContacts = value) } }
             StatusRow(stringResource(R.string.default_phone_app), setup.defaultDialer) { activity.requestDefaultDialer() }
             StatusRow(stringResource(R.string.notifications), setup.notifications) { activity.openNotificationSettings() }
             StatusRow(stringResource(R.string.full_screen_access), setup.fullScreen) { activity.openFullScreenSettings() }

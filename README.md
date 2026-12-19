@@ -22,6 +22,24 @@ Everything stays on the phone: no internet permission, no account, no analytics.
   notification, or the call chip in the status bar on newer Android versions.
 - Volume buttons silence the ringtone. The screen turns off at your ear.
 
+### Who's calling
+
+Besides the contact's name and SpamWall's verdict, the incoming call screen shows what the
+network and the number itself reliably say, all worked out on the phone:
+
+- **Network caller name.** Where the network sends the caller's name (CNAP), numbers that aren't
+  in your contacts show that name, with the number below it. *Settings → Network name for
+  contacts* also shows it for saved contacts, in small text under their name.
+- **Number series** for callers that aren't contacts: *Telemarketer (140 series)*, *Bank or
+  financial service (1600 series)*, and *International call · Country* for numbers from
+  another country than your SIM's. A series says what a number is, not whether it's safe: most
+  scam calls come from ordinary numbers.
+- **Earlier calls** from your call log: "3 previous calls · last 2 days ago", or "No previous
+  calls".
+
+Phone doesn't show the operator or state a number belongs to: since number portability, the
+number no longer tells them reliably.
+
 ### During a call
 
 Mute, keypad (tones), speaker, Bluetooth and wired headset, hold, add a call, swap and merge
