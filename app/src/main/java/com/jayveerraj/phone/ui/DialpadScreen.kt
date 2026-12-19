@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -37,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -57,9 +59,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jayveerraj.phone.R
+import com.jayveerraj.phone.app
 import com.jayveerraj.phone.data.Contact
+import com.jayveerraj.phone.data.KeyLongPress
 import com.jayveerraj.phone.data.Messaging
 import com.jayveerraj.phone.data.Numbers
+import com.jayveerraj.phone.data.SpeedDials
 
 private val keys = listOf(
     '1' to "", '2' to "ABC", '3' to "DEF",
@@ -105,6 +110,19 @@ fun DialpadPanel(
         number += key
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         if (settings.dialpadTones) tones[key]?.let { toneGenerator?.startTone(it, 120) }
+    }
+
+    var assignKey by rememberSaveable { mutableStateOf<Int?>(null) }
+    var pickKey by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    fun longPress(key: Char) {
+        when (val action = SpeedDials.longPress(key, number, settings.speedDial)) {
+            KeyLongPress.Press -> press(key)
+            is KeyLongPress.Type -> number += action.text
+            KeyLongPress.Voicemail -> if (Dialer.callVoicemail(context, sim)) onClose()
+            is KeyLongPress.Call -> onCall(action.entry.number, sim)
+            is KeyLongPress.Assign -> assignKey = action.key
+        }
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -179,20 +197,42 @@ fun DialpadPanel(
                 keys.chunked(3).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         row.forEach { (key, letters) ->
-                            Column(
+                            val digit = key.digitToIntOrNull()
+                            val speedDial = digit?.let { settings.speedDial[it] }
+                            val longClickLabel = when {
+                                number.isNotEmpty() || digit == null -> null
+                                digit == 1 -> stringResource(R.string.call_voicemail)
+                                speedDial != null -> stringResource(R.string.speed_dial_call, speedDial.name ?: speedDial.number)
+                                digit in SpeedDials.keys -> stringResource(R.string.speed_dial_key, digit)
+                                else -> null
+                            }
+                            Box(
                                 Modifier
                                     .size(76.dp)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
                                     .combinedClickable(
                                         onClick = { press(key) },
-                                        onLongClick = if (key == '0') ({ number += '+' }) else null,
+                                        onLongClickLabel = longClickLabel,
+                                        onLongClick = if (key == '*' || key == '#') null else ({ longPress(key) }),
                                     ),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Text(key.toString(), fontSize = 30.sp, style = MaterialTheme.typography.headlineMedium)
-                                if (letters.isNotEmpty()) {
-                                    Text(letters, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(key.toString(), fontSize = 30.sp, style = MaterialTheme.typography.headlineMedium)
+                                    if (key == '1') {
+                                        Icon(
+                                            PhoneIcons.Voicemail, contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp),
+                                        )
+                                    } else if (letters.isNotEmpty()) {
+                                        Text(letters, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                if (speedDial != null) {
+                                    Box(
+                                        Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(5.dp)
+                                            .background(MaterialTheme.colorScheme.primary, CircleShape),
+                                    )
                                 }
                             }
                         }
@@ -222,5 +262,28 @@ fun DialpadPanel(
             }
             Spacer(Modifier.height(8.dp))
         }
+    }
+
+    assignKey?.let { key ->
+        AlertDialog(
+            onDismissRequest = { assignKey = null },
+            title = { Text(stringResource(R.string.speed_dial_assign_title, key)) },
+            text = { Text(stringResource(R.string.speed_dial_assign_text, key)) },
+            confirmButton = {
+                TextButton(onClick = { assignKey = null; pickKey = key }) { Text(stringResource(R.string.assign)) }
+            },
+            dismissButton = { TextButton(onClick = { assignKey = null }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
+    pickKey?.let { key ->
+        SpeedDialPicker(
+            key = key,
+            viewModel = viewModel,
+            onPick = { entry ->
+                context.app.settings.update { it.copy(speedDial = it.speedDial + (key to entry)) }
+                pickKey = null
+            },
+            onDismiss = { pickKey = null },
+        )
     }
 }

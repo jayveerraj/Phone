@@ -29,6 +29,8 @@ data class SettingsState(
     val recordSource: RecordSource = RecordSource.MIC,
     val dialpadTones: Boolean = true,
     val quickReplies: List<String> = emptyList(),
+    /** Dialpad keys 2–9 and who a long press on them calls. */
+    val speedDial: Map<Int, SpeedDialEntry> = emptyMap(),
 ) {
     fun shouldAutoRecord(incoming: Boolean): Boolean =
         autoRecord && (recordCalls == RecordCalls.ALL || incoming)
@@ -51,6 +53,7 @@ class Settings(context: Context) {
             putString(KEY_RECORD_SOURCE, next.recordSource.name)
             putBoolean(KEY_DIALPAD_TONES, next.dialpadTones)
             putString(KEY_QUICK_REPLIES, JSONArray(next.quickReplies).toString())
+            putString(KEY_SPEED_DIAL, SpeedDials.encode(next.speedDial))
         }
         _state.value = next
     }
@@ -68,6 +71,7 @@ class Settings(context: Context) {
             recordSource = enumOr(prefs.getString(KEY_RECORD_SOURCE, null), defaults.recordSource),
             dialpadTones = prefs.getBoolean(KEY_DIALPAD_TONES, defaults.dialpadTones),
             quickReplies = replies,
+            speedDial = SpeedDials.decode(prefs.getString(KEY_SPEED_DIAL, null)),
         )
     }
 
@@ -82,5 +86,6 @@ class Settings(context: Context) {
         const val KEY_RECORD_SOURCE = "record_source"
         const val KEY_DIALPAD_TONES = "dialpad_tones"
         const val KEY_QUICK_REPLIES = "quick_replies"
+        const val KEY_SPEED_DIAL = "speed_dial"
     }
 }

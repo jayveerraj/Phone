@@ -120,13 +120,27 @@ Phone shows missed calls itself, instead of Android's plain notification:
     ("Silenced by SpamWall: Telemarketing series");
   - series, country and shared list blocking keep working through SpamWall itself.
 
+### Speed dial
+
+- **Long-press 2–9** on the empty dialpad to call the contact or number on that key. A key with
+  nothing on it asks whether to assign someone and opens the picker. A small dot under a key
+  shows it has a speed dial.
+- **Long-press 1** calls your voicemail (on the SIM chosen on the dialpad, if any). Phone tells
+  you when your SIM has no voicemail number.
+- **Settings → Speed dial** lists keys 2–9 to assign, change or remove. Search your contacts
+  (and choose the number, for contacts with several) or type any number.
+- A speed dial keeps the number and the contact's name as they were when you assigned it, so it
+  keeps working after the contact is deleted.
+- Once you've typed something, long-pressing a key just types it: a slow press in the middle of
+  a number never calls anyone.
+
 ### And the usual
 
 - **Recents** grouped by number and day, missed-calls filter, SIM labels, and actions per call:
   message, remind me to call back, add or open contact, block, copy, delete.
 - **Contacts** with search by name or number, **Favorites** (starred contacts) one tap away.
 - **Dialpad** with T9 search of names and numbers, tones, paste (long press the number), `+`
-  (long press 0) and a SIM choice on dual SIM phones.
+  (long press 0), speed dial and voicemail (long press 1–9) and a SIM choice on dual SIM phones.
 
 ## Permissions
 

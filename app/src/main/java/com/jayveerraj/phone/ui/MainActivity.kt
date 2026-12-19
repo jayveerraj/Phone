@@ -37,7 +37,7 @@ data class Setup(
     val complete: Boolean get() = defaultDialer && missingPermissions.isEmpty() && notifications && fullScreen
 }
 
-enum class Screen { HOME, SETTINGS, BLOCKED, RECORDINGS, QUICK_REPLIES }
+enum class Screen { HOME, SETTINGS, BLOCKED, RECORDINGS, QUICK_REPLIES, SPEED_DIAL }
 
 enum class Tab { FAVORITES, RECENTS, CONTACTS }
 
@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
                     Screen.BLOCKED -> BlockedScreen(viewModel, this, back)
                     Screen.RECORDINGS -> RecordingsScreen(viewModel, back)
                     Screen.QUICK_REPLIES -> QuickRepliesScreen(back)
+                    Screen.SPEED_DIAL -> SpeedDialScreen(viewModel, back)
                 }
             }
         }

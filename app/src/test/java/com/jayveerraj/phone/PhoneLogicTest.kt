@@ -2,11 +2,14 @@ package com.jayveerraj.phone
 
 import android.provider.CallLog.Calls
 import com.jayveerraj.phone.data.CallEntry
+import com.jayveerraj.phone.data.KeyLongPress
 import com.jayveerraj.phone.data.NumberKind
 import com.jayveerraj.phone.data.Numbers
 import com.jayveerraj.phone.data.RecordCalls
 import com.jayveerraj.phone.data.Recents
 import com.jayveerraj.phone.data.SettingsState
+import com.jayveerraj.phone.data.SpeedDialEntry
+import com.jayveerraj.phone.data.SpeedDials
 import com.jayveerraj.phone.missed.MissedCallsLogic
 import com.jayveerraj.phone.recording.AutoRecordTap
 import com.jayveerraj.phone.recording.autoRecordTap
@@ -170,6 +173,54 @@ class CallRemindersTest {
         val existing = listOf(CallReminder(1_000, "1", null, 1))
         assertEquals(1_001L, Reminders.nextId(existing, 1_000))
         assertEquals(5_000L, Reminders.nextId(existing, 5_000))
+    }
+}
+
+class SpeedDialTest {
+    private val ann = SpeedDialEntry("+91 98765 43210", "Ann Lee")
+    private val assigned = mapOf(2 to ann)
+
+    @Test
+    fun longPressOnAnEmptyDialpadCallsVoicemailOrTheSpeedDial() {
+        assertEquals(KeyLongPress.Voicemail, SpeedDials.longPress('1', "", assigned))
+        assertEquals(KeyLongPress.Call(ann), SpeedDials.longPress('2', "", assigned))
+        assertEquals(KeyLongPress.Assign(9), SpeedDials.longPress('9', "", assigned))
+    }
+
+    @Test
+    fun longPressWhileTypingOnlyTypes() {
+        assertEquals(KeyLongPress.Press, SpeedDials.longPress('1', "98", assigned))
+        assertEquals(KeyLongPress.Press, SpeedDials.longPress('2', "98", assigned))
+        assertEquals(KeyLongPress.Press, SpeedDials.longPress('5', "*", assigned))
+        assertEquals(KeyLongPress.Type("+"), SpeedDials.longPress('0', "", assigned))
+        assertEquals(KeyLongPress.Type("+"), SpeedDials.longPress('0', "00", assigned))
+        assertEquals(KeyLongPress.Press, SpeedDials.longPress('#', "", assigned))
+    }
+
+    @Test
+    fun onlyQueriesWithoutLettersCanBeUsedAsANumber() {
+        assertEquals("+919876543210", SpeedDials.typedNumber("+91 98765-43210"))
+        assertEquals("*123#", SpeedDials.typedNumber("*123#"))
+        assertNull(SpeedDials.typedNumber("Ann 2"))
+        assertNull(SpeedDials.typedNumber("+ -"))
+        assertNull(SpeedDials.typedNumber(""))
+    }
+
+    @Test
+    fun storageKeepsNumbersNamesAndTypedNumbers() {
+        val entries = mapOf(2 to ann, 5 to SpeedDialEntry("*123#", null), 9 to SpeedDialEntry("100", "Police \"emergency\"\n"))
+        assertEquals(entries, SpeedDials.decode(SpeedDials.encode(entries)))
+        assertEquals(emptyMap<Int, SpeedDialEntry>(), SpeedDials.decode(SpeedDials.encode(emptyMap())))
+    }
+
+    @Test
+    fun unreadableOrInvalidStorageIsSkipped() {
+        assertEquals(emptyMap<Int, SpeedDialEntry>(), SpeedDials.decode(null))
+        assertEquals(emptyMap<Int, SpeedDialEntry>(), SpeedDials.decode("not json"))
+        val decoded = SpeedDials.decode(
+            """{"1":{"number":"123"},"10":{"number":"123"},"x":{"number":"123"},"3":{"number":" "},"4":5,"6":{"number":"456"}}""",
+        )
+        assertEquals(mapOf(6 to SpeedDialEntry("456", null)), decoded)
     }
 }
 

@@ -178,6 +178,29 @@
     <string name="sim_default">Default SIM</string>
     <string name="call_failed">The call couldn\'t be started</string>
     <string name="no_app_found">No app can do this</string>
+    <string name="call_voicemail">Call voicemail</string>
+    <string name="no_voicemail_number">No voicemail number is set up for your SIM. Your carrier can tell you how to add it.</string>
+
+    <!-- Speed dial -->
+    <string name="speed_dial">Speed dial</string>
+    <string name="speed_dial_intro">Long-press a key on the empty dialpad to call. Long-press 1 for voicemail.</string>
+    <string name="speed_dial_none">Long-press 2–9 on the dialpad to call someone</string>
+    <plurals name="speed_dial_count">
+        <item quantity="one">%d key assigned</item>
+        <item quantity="other">%d keys assigned</item>
+    </plurals>
+    <string name="speed_dial_key">Speed dial %1$d</string>
+    <string name="speed_dial_call">Call %1$s</string>
+    <string name="speed_dial_assign_title">Assign a contact to speed dial %1$d?</string>
+    <string name="speed_dial_assign_text">Then long-press %1$d on the empty dialpad to call them.</string>
+    <string name="assign">Assign</string>
+    <string name="change">Change</string>
+    <string name="remove">Remove</string>
+    <string name="not_assigned">Not assigned</string>
+    <string name="search_or_type_number">Search contacts or type a number</string>
+    <string name="use_number">Use %1$s</string>
+    <string name="choose_number">Choose a number</string>
+    <string name="speed_dial_contacts_hidden">Contacts are hidden. Type a number, or allow Phone to read your contacts.</string>
 
     <!-- Blocking -->
     <string name="blocked_spamwall">Blocked, and added to your SpamWall rules</string>

@@ -159,6 +159,11 @@ fun SettingsScreen(viewModel: MainViewModel, setup: Setup, activity: MainActivit
             SwitchRow(stringResource(R.string.dialpad_tones), null, settings.dialpadTones) { value ->
                 store.update { it.copy(dialpadTones = value) }
             }
+            NavRow(
+                stringResource(R.string.speed_dial),
+                if (settings.speedDial.isEmpty()) stringResource(R.string.speed_dial_none)
+                else pluralStringResource(R.plurals.speed_dial_count, settings.speedDial.size, settings.speedDial.size),
+            ) { open(Screen.SPEED_DIAL) }
 
             SectionHeader(stringResource(R.string.section_about))
             NavRow(stringResource(R.string.app_name), stringResource(R.string.version, BuildConfigInfo.versionName(context))) {
