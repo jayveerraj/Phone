@@ -183,6 +183,8 @@
     <string name="source_voice_communication">Voice call</string>
     <string name="source_camcorder">Camcorder</string>
     <string name="recordings_text">Listen, share or delete recorded calls</string>
+    <string name="tile_auto_record">Auto-record</string>
+    <string name="tile_record_incoming">Incoming calls</string>
     <string name="recording_note">Phone records from the microphone. Android keeps the call audio itself for the phone maker\'s own app, so depending on your phone a recording holds both voices, mostly yours, or silence; Phone tells you when it\'s silence. The speaker helps. Check the law where you live: some places require telling the other person.</string>
     <string name="section_messages">Messages</string>
     <string name="section_blocking">Blocking and spam</string>

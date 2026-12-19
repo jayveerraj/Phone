@@ -100,7 +100,12 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         intent ?: return
+        val screen = intent.getStringExtra(EXTRA_SCREEN)?.let { name -> Screen.entries.firstOrNull { it.name == name } }
         when {
+            screen != null -> {
+                while (stack.size > 1) stack.removeAt(stack.lastIndex)
+                if (screen != Screen.HOME) stack.add(screen)
+            }
             intent.getBooleanExtra(EXTRA_DIALPAD, false) -> {
                 while (stack.size > 1) stack.removeAt(stack.lastIndex)
                 dialRequest.value = ""
@@ -172,9 +177,15 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_DIALPAD = "open_dialpad"
+        private const val EXTRA_SCREEN = "open_screen"
 
         fun dialpadIntent(context: Context): Intent = Intent(context, MainActivity::class.java)
             .putExtra(EXTRA_DIALPAD, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** Opens Phone on [screen], with Home below it for Back. */
+        fun screenIntent(context: Context, screen: Screen): Intent = Intent(context, MainActivity::class.java)
+            .putExtra(EXTRA_SCREEN, screen.name)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

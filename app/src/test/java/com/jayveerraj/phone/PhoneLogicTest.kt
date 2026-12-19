@@ -5,6 +5,8 @@ import com.jayveerraj.phone.data.Numbers
 import com.jayveerraj.phone.data.RecordCalls
 import com.jayveerraj.phone.data.Recents
 import com.jayveerraj.phone.data.SettingsState
+import com.jayveerraj.phone.recording.AutoRecordTap
+import com.jayveerraj.phone.recording.autoRecordTap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -88,5 +90,13 @@ class SettingsTest {
         assertTrue(incomingOnly.shouldAutoRecord(incoming = true))
         assertFalse(incomingOnly.shouldAutoRecord(incoming = false))
         assertTrue(SettingsState(autoRecord = true, recordCalls = RecordCalls.ALL).shouldAutoRecord(incoming = false))
+    }
+
+    @Test
+    fun tileTurnsOnOnlyWithTheMicrophoneAndAlwaysTurnsOff() {
+        assertEquals(AutoRecordTap.TURN_ON, autoRecordTap(autoRecord = false, micGranted = true))
+        assertEquals(AutoRecordTap.OPEN_SETTINGS, autoRecordTap(autoRecord = false, micGranted = false))
+        assertEquals(AutoRecordTap.TURN_OFF, autoRecordTap(autoRecord = true, micGranted = true))
+        assertEquals(AutoRecordTap.TURN_OFF, autoRecordTap(autoRecord = true, micGranted = false))
     }
 }

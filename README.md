@@ -33,6 +33,9 @@ there's no default.
 - **Auto-record calls** (*Settings → Call recording*): on or off, for incoming calls only or
   for all calls. Recording starts the moment a call connects, so you never have to start it
   in the middle of a conversation.
+- An **Auto-record tile** for Quick Settings (edit your tiles and drag *Auto-record* in) switches
+  auto-record on and off and shows which calls it records. Without microphone access it opens
+  Phone's Settings to allow it first.
 - A **Record** button on the call screen for single calls.
 - Recordings go to the shared `Recordings/Phone` folder (Android 12+; `Music/Call recordings`
   before), where file managers and music players find them. *Recordings* in Phone plays,

@@ -6,11 +6,16 @@ import com.jayveerraj.phone.data.Blocker
 import com.jayveerraj.phone.data.ContactsRepository
 import com.jayveerraj.phone.data.Settings
 import com.jayveerraj.phone.data.SpamWallLink
+import com.jayveerraj.phone.recording.AutoRecordTileService
 import com.jayveerraj.phone.recording.RecordingIndex
 import com.jayveerraj.phone.telecom.Notifications
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class PhoneApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -23,6 +28,11 @@ class PhoneApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifications.createChannels(this)
+        scope.launch {
+            settings.state.map { it.autoRecord to it.recordCalls }.distinctUntilChanged().drop(1).collect {
+                AutoRecordTileService.refresh(this@PhoneApp)
+            }
+        }
     }
 }
 
