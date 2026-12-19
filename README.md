@@ -71,6 +71,24 @@ Edit the replies in *Settings → Quick replies*. Missed calls in Recents have t
   or battery saver is on.
 - Sound and pop-up are set in Android's notification settings for Phone, under *Call reminders*.
 
+### Missed calls
+
+Phone shows missed calls itself, instead of Android's plain notification:
+
+- **One missed call** shows the contact's name and photo, or the number with SpamWall's verdict
+  ("Silenced by SpamWall: Telemarketing"), with **Call back** and **Message** (the quick replies,
+  by SMS or WhatsApp).
+- **Several** become one notification, "3 missed calls" and who called; tap it for the missed
+  calls in Recents. When they all came from the same person, *Call back* and *Message* stay.
+- **Opening Recents** marks the missed calls read (in the call log too, so other apps see them
+  as read) and removes the notification. Calling back, messaging or swiping it away does too.
+- Calls blocked by SpamWall or by Android's blocked numbers never show: they weren't missed, and
+  Recents lists them as blocked. Calls SpamWall only silenced rang quietly, so they do show.
+- The lock screen shows only "Missed call" until you unlock. Vibration and the rest are in
+  Android's notification settings for Phone, under *Missed calls*.
+- Without the phone permission or with Phone's notifications turned off, Android shows its own
+  missed-call notification again.
+
 ### Blocking, with SpamWall
 
 - **Block** a number from an incoming call, from Recents or from a contact.
@@ -97,7 +115,7 @@ Edit the replies in *Settings → Quick replies*. Missed calls in Recents have t
 | Permission | Used for |
 |---|---|
 | Phone, call log, contacts | Placing and showing calls, Recents, caller names (given by Android to the default phone app) |
-| Notifications, full screen | The incoming call screen and the call notification |
+| Notifications, full screen | The incoming call screen, the call notification and missed calls |
 | Microphone | Call recording, asked for when you turn it on |
 | SMS | Quick replies by SMS, asked for the first time you send one |
 | Run at startup | Setting call back reminders again after the phone restarts |

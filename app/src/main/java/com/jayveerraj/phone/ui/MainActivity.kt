@@ -47,8 +47,10 @@ class MainActivity : ComponentActivity() {
     /** A number to open the dialpad with (from a tel: link or "Add call"); "" opens it empty. */
     val dialRequest = MutableStateFlow<String?>(null)
     val tabRequest = MutableStateFlow<Tab?>(null)
-    /** A number to show the quick replies for (from a call back reminder's *Message*). */
+    /** A number to show the quick replies for (from a call back reminder's or missed call's *Message*). */
     val replyRequest = MutableStateFlow<String?>(null)
+    /** Opens Recents with only the missed calls (from the missed-call notification). */
+    val missedCallsRequest = MutableStateFlow(false)
 
     private var setup by mutableStateOf(Setup())
     private val stack = mutableStateListOf(Screen.HOME)
@@ -107,23 +109,33 @@ class MainActivity : ComponentActivity() {
 
     /**
      * [fresh] is false when the activity is recreated (rotation) with the intent it was started
-     * with; reminder actions then already happened and must not call or open the replies again.
+     * with; reminder and missed call actions then already happened and must not call or open the
+     * replies again.
      */
     private fun handle(intent: Intent?, fresh: Boolean) {
         intent ?: return
         val screen = intent.getStringExtra(EXTRA_SCREEN)?.let { name -> Screen.entries.firstOrNull { it.name == name } }
         when {
-            intent.action == ACTION_REMINDER_CALL || intent.action == ACTION_REMINDER_MESSAGE -> {
+            intent.action in numberActions -> {
                 val replay = !fresh || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
                 val number = intent.getStringExtra(EXTRA_NUMBER)
                 if (replay || number.isNullOrBlank()) return
-                Notifications.cancelReminder(this, intent.getLongExtra(EXTRA_REMINDER_ID, -1))
-                if (intent.action == ACTION_REMINDER_CALL) {
+                if (intent.action == ACTION_REMINDER_CALL || intent.action == ACTION_REMINDER_MESSAGE) {
+                    Notifications.cancelReminder(this, intent.getLongExtra(EXTRA_REMINDER_ID, -1))
+                } else {
+                    viewModel.clearMissedCalls()
+                }
+                if (intent.action == ACTION_REMINDER_CALL || intent.action == ACTION_MISSED_CALL_BACK) {
                     Dialer.call(this, number)
                 } else {
                     while (stack.size > 1) stack.removeAt(stack.lastIndex)
                     replyRequest.value = number
                 }
+            }
+            intent.action == ACTION_MISSED_CALLS -> {
+                if (!fresh) return
+                while (stack.size > 1) stack.removeAt(stack.lastIndex)
+                missedCallsRequest.value = true
             }
             screen != null -> {
                 while (stack.size > 1) stack.removeAt(stack.lastIndex)
@@ -152,6 +164,7 @@ class MainActivity : ComponentActivity() {
             notifications = notifications.areNotificationsEnabled(),
             fullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || notifications.canUseFullScreenIntent(),
         )
+        app.missedCalls.syncReceiver()
     }
 
     fun requestDefaultDialer() {
@@ -201,6 +214,11 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_REMINDER_CALL = "com.jayveerraj.phone.action.REMINDER_CALL"
         const val ACTION_REMINDER_MESSAGE = "com.jayveerraj.phone.action.REMINDER_MESSAGE"
+        const val ACTION_MISSED_CALL_BACK = "com.jayveerraj.phone.action.MISSED_CALL_BACK"
+        const val ACTION_MISSED_MESSAGE = "com.jayveerraj.phone.action.MISSED_MESSAGE"
+        private const val ACTION_MISSED_CALLS = "com.jayveerraj.phone.action.MISSED_CALLS"
+        /** Actions that call or message [EXTRA_NUMBER]. */
+        private val numberActions = setOf(ACTION_REMINDER_CALL, ACTION_REMINDER_MESSAGE, ACTION_MISSED_CALL_BACK, ACTION_MISSED_MESSAGE)
         private const val EXTRA_DIALPAD = "open_dialpad"
         private const val EXTRA_SCREEN = "open_screen"
         private const val EXTRA_NUMBER = "number"
@@ -222,6 +240,17 @@ class MainActivity : ComponentActivity() {
             .setData(Uri.fromParts(ReminderReceiver.SCHEME, reminder.id.toString(), null))
             .putExtra(EXTRA_NUMBER, reminder.number)
             .putExtra(EXTRA_REMINDER_ID, reminder.id)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** Recents with only the missed calls, for the missed-call notification. */
+        fun missedCallsIntent(context: Context): Intent = Intent(context, MainActivity::class.java)
+            .setAction(ACTION_MISSED_CALLS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** The missed-call notification's [ACTION_MISSED_CALL_BACK] or [ACTION_MISSED_MESSAGE] for [number]. */
+        fun missedCallIntent(context: Context, action: String, number: String): Intent = Intent(context, MainActivity::class.java)
+            .setAction(action)
+            .putExtra(EXTRA_NUMBER, number)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jayveerraj.phone.R
 import com.jayveerraj.phone.data.CallEntry
@@ -59,7 +60,7 @@ import com.jayveerraj.phone.recording.Recording
 import com.jayveerraj.phone.recording.forCall
 
 @Composable
-fun RecentsTab(viewModel: MainViewModel, block: (String) -> Unit) {
+fun RecentsTab(viewModel: MainViewModel, block: (String) -> Unit, missedOnly: Boolean, onMissedOnly: (Boolean) -> Unit) {
     val context = LocalContext.current
     val recents by viewModel.recents.collectAsStateWithLifecycle()
     val byNumber by viewModel.byNumber.collectAsStateWithLifecycle()
@@ -72,11 +73,16 @@ fun RecentsTab(viewModel: MainViewModel, block: (String) -> Unit) {
     val player = rememberRecordingPlayer()
 
     var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
-    var missedOnly by rememberSaveable { mutableStateOf(false) }
     var replyTo by remember { mutableStateOf<String?>(null) }
     var confirmBlock by remember { mutableStateOf<String?>(null) }
     /** The number and name to set a call back reminder for. */
     var remindFor by remember { mutableStateOf<Pair<String, String?>?>(null) }
+
+    // Seeing Recents counts as having seen the missed calls, like in other phone apps.
+    LifecycleResumeEffect(Unit) {
+        viewModel.clearMissedCalls()
+        onPauseOrDispose { }
+    }
 
     if (!loaded) return
     if (!CallLogRepository(context).hasPermission()) {
@@ -96,8 +102,8 @@ fun RecentsTab(viewModel: MainViewModel, block: (String) -> Unit) {
             onCancel = viewModel::cancelReminder,
         )
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !missedOnly, onClick = { missedOnly = false }, label = { Text(stringResource(R.string.filter_all)) })
-            FilterChip(selected = missedOnly, onClick = { missedOnly = true }, label = { Text(stringResource(R.string.filter_missed)) })
+            FilterChip(selected = !missedOnly, onClick = { onMissedOnly(false) }, label = { Text(stringResource(R.string.filter_all)) })
+            FilterChip(selected = missedOnly, onClick = { onMissedOnly(true) }, label = { Text(stringResource(R.string.filter_missed)) })
         }
         if (shown.isEmpty()) {
             EmptyState(PhoneIcons.History, stringResource(R.string.recents_empty_title), stringResource(R.string.recents_empty_text))

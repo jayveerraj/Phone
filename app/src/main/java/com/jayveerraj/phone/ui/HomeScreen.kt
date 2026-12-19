@@ -70,6 +70,7 @@ import kotlinx.coroutines.launch
 fun HomeScreen(viewModel: MainViewModel, setup: Setup, activity: MainActivity, open: (Screen) -> Unit) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableStateOf(Tab.RECENTS) }
+    var missedOnly by rememberSaveable { mutableStateOf(false) }
     var dialpad by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -78,6 +79,7 @@ fun HomeScreen(viewModel: MainViewModel, setup: Setup, activity: MainActivity, o
     val dialRequest by activity.dialRequest.collectAsStateWithLifecycle()
     val tabRequest by activity.tabRequest.collectAsStateWithLifecycle()
     val replyRequest by activity.replyRequest.collectAsStateWithLifecycle()
+    val missedCallsRequest by activity.missedCallsRequest.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     LaunchedEffect(dialRequest) {
         dialRequest?.let {
@@ -89,6 +91,14 @@ fun HomeScreen(viewModel: MainViewModel, setup: Setup, activity: MainActivity, o
         tabRequest?.let {
             tab = it
             activity.tabRequest.value = null
+        }
+    }
+    LaunchedEffect(missedCallsRequest) {
+        if (missedCallsRequest) {
+            tab = Tab.RECENTS
+            missedOnly = true
+            dialpad = null
+            activity.missedCallsRequest.value = false
         }
     }
 
@@ -145,7 +155,7 @@ fun HomeScreen(viewModel: MainViewModel, setup: Setup, activity: MainActivity, o
                 Box(Modifier.weight(1f)) {
                     when (tab) {
                         Tab.FAVORITES -> FavoritesTab(viewModel, block)
-                        Tab.RECENTS -> RecentsTab(viewModel, block)
+                        Tab.RECENTS -> RecentsTab(viewModel, block, missedOnly, onMissedOnly = { missedOnly = it })
                         Tab.CONTACTS -> ContactsTab(viewModel, block)
                     }
                 }

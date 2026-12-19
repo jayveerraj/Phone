@@ -43,6 +43,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cancelReminder(reminder: CallReminder) = app.reminders.remove(reminder.id)
 
+    /** Marks the missed calls read and removes their notification. In the app's scope: leaving Phone mustn't stop it halfway. */
+    fun clearMissedCalls() {
+        app.scope.launch { app.missedCalls.clear() }
+    }
+
     private val _recents = MutableStateFlow<List<RecentGroup>>(emptyList())
     val recents: StateFlow<List<RecentGroup>> = _recents.asStateFlow()
 

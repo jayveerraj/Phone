@@ -6,15 +6,20 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import com.jayveerraj.phone.R
 import com.jayveerraj.phone.call.CallActivity
+import com.jayveerraj.phone.data.CallerInfo
 import com.jayveerraj.phone.data.Messaging
+import com.jayveerraj.phone.data.SpamLabel
+import com.jayveerraj.phone.missed.MissedCallsSummary
 import com.jayveerraj.phone.reminder.CallReminder
 import com.jayveerraj.phone.reminder.ReminderReceiver
 import com.jayveerraj.phone.ui.MainActivity
+import com.jayveerraj.phone.ui.spamText
 
 object Notifications {
     /** Rings the screen awake: heads-up and full screen. Silent, because Telecom plays the ringtone. */
@@ -23,12 +28,16 @@ object Notifications {
     const val CHANNEL_RECORDING = "recording"
     /** "Remind me to call back": heads-up with the default sound, like any reminder. */
     const val CHANNEL_REMINDERS = "call_reminders"
+    /** Like Android's own missed-call channel: silent (the ringing just stopped), but vibrates and badges the icon. */
+    const val CHANNEL_MISSED = "missed_calls"
 
     const val ID_CALL = 1
     const val ID_RECORDING = 2
     const val ID_RECORDING_FAILED = 3
     /** With a tag per reminder ([reminderTag]), so each reminder has its own notification. */
     const val ID_REMINDER = 4
+    /** One notification for all unread missed calls. */
+    const val ID_MISSED = 5
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -48,8 +57,84 @@ object Notifications {
                     setSound(null, null)
                 },
                 NotificationChannel(CHANNEL_REMINDERS, context.getString(R.string.channel_reminders), NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CHANNEL_MISSED, context.getString(R.string.channel_missed), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    setSound(null, null)
+                    enableVibration(true)
+                    enableLights(true)
+                    setShowBadge(true)
+                },
             )
         )
+    }
+
+    /**
+     * The unread missed calls in [summary]. One call: the caller's name and photo, or the number
+     * and SpamWall's label. Several: "3 missed calls" and who called ([names], newest first).
+     * *Call back* and *Message* when all came from one caller; tapping opens the missed calls in
+     * Recents, swiping it away marks them read. [newCall]: vibrate again even if it's showing
+     * already; false for updates such as the burst Telecom sends after a restart.
+     */
+    fun missedCalls(
+        context: Context,
+        summary: MissedCallsSummary,
+        names: List<String>,
+        caller: CallerInfo?,
+        spam: SpamLabel?,
+        photo: Bitmap?,
+        newCall: Boolean,
+    ): Notification {
+        val count = summary.count
+        val heading = if (count == 1) context.getString(R.string.missed_call)
+        else context.resources.getQuantityString(R.plurals.missed_calls, count, count)
+        val title = if (count == 1) names.firstOrNull() ?: context.getString(R.string.unknown_caller) else heading
+        val text = if (count == 1) {
+            listOfNotNull(heading, caller?.label?.takeIf { it.isNotBlank() }, spam?.let { spamText(context.resources, it) }).joinToString(" · ")
+        } else {
+            names.joinToString(", ")
+        }
+        val open = PendingIntent.getActivity(
+            context, 0, MainActivity.missedCallsIntent(context),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val dismissed = broadcast(context, CallActionReceiver.ACTION_MISSED_DISMISSED, 4)
+        // Shown on a secure lock screen instead: no names or numbers.
+        val public = NotificationCompat.Builder(context, CHANNEL_MISSED)
+            .setSmallIcon(R.drawable.ic_stat_missed)
+            .setContentTitle(heading)
+            .setWhen(summary.latest.date)
+            .setShowWhen(true)
+            .build()
+        return NotificationCompat.Builder(context, CHANNEL_MISSED)
+            .setSmallIcon(R.drawable.ic_stat_missed)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setLargeIcon(photo)
+            .setNumber(count)
+            .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(public)
+            .setWhen(summary.latest.date)
+            .setShowWhen(true)
+            .setContentIntent(open)
+            .setDeleteIntent(dismissed)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(!newCall)
+            .apply {
+                caller?.let { addPerson(Person.Builder().setName(it.name).setUri(it.contactUri.toString()).build()) }
+                summary.singleCaller?.let { number ->
+                    val callBack = PendingIntent.getActivity(
+                        context, 0, MainActivity.missedCallIntent(context, MainActivity.ACTION_MISSED_CALL_BACK, number),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    )
+                    val message = PendingIntent.getActivity(
+                        context, 0, MainActivity.missedCallIntent(context, MainActivity.ACTION_MISSED_MESSAGE, number),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    )
+                    addAction(0, context.getString(R.string.call_back), callBack)
+                    addAction(0, context.getString(R.string.message), message)
+                }
+            }
+            .build()
     }
 
     /** Reminds to call back [reminder]'s number: tap or *Call back* calls, *Message* opens the quick replies. */

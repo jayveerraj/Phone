@@ -6,6 +6,7 @@ import com.jayveerraj.phone.data.Blocker
 import com.jayveerraj.phone.data.ContactsRepository
 import com.jayveerraj.phone.data.Settings
 import com.jayveerraj.phone.data.SpamWallLink
+import com.jayveerraj.phone.missed.MissedCalls
 import com.jayveerraj.phone.recording.AutoRecordTileService
 import com.jayveerraj.phone.recording.RecordingIndex
 import com.jayveerraj.phone.reminder.CallReminders
@@ -26,10 +27,12 @@ class PhoneApp : Application() {
     val blocker by lazy { Blocker(this, spamWall) }
     val recordings by lazy { RecordingIndex(this) }
     val reminders by lazy { CallReminders(this) }
+    val missedCalls by lazy { MissedCalls(this) }
 
     override fun onCreate() {
         super.onCreate()
         Notifications.createChannels(this)
+        missedCalls.syncReceiver()
         scope.launch {
             settings.state.map { it.autoRecord to it.recordCalls }.distinctUntilChanged().drop(1).collect {
                 AutoRecordTileService.refresh(this@PhoneApp)

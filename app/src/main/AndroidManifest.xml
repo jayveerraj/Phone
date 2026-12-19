@@ -134,5 +134,18 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!--
+            Missed calls: with this receiver, Telecom leaves the missed-call notification to Phone
+            while it's the default phone app. Sent by the system, which only delivers it to apps
+            holding READ_PHONE_STATE; exported without a permission, like AOSP's dialer.
+        -->
+        <receiver
+            android:name=".missed.MissedCallReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

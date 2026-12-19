@@ -1,5 +1,6 @@
 package com.jayveerraj.phone.ui
 
+import android.content.res.Resources
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jayveerraj.phone.R
@@ -119,7 +121,9 @@ private fun ReplyRow(reply: String, whatsApp: Boolean, onSms: (String) -> Unit, 
 
 /** "Blocked by SpamWall: Telemarketing series" style text. */
 @Composable
-fun spamText(label: SpamLabel): String {
-    val base = stringResource(if (label.action == RuleAction.BLOCK) R.string.spam_blocked else R.string.spam_silenced)
-    return label.label?.let { stringResource(R.string.spam_with_label, base, it) } ?: base
+fun spamText(label: SpamLabel): String = spamText(LocalResources.current, label)
+
+fun spamText(resources: Resources, label: SpamLabel): String {
+    val base = resources.getString(if (label.action == RuleAction.BLOCK) R.string.spam_blocked else R.string.spam_silenced)
+    return label.label?.let { resources.getString(R.string.spam_with_label, base, it) } ?: base
 }

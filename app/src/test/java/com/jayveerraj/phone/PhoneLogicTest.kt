@@ -1,10 +1,12 @@
 package com.jayveerraj.phone
 
+import android.provider.CallLog.Calls
 import com.jayveerraj.phone.data.CallEntry
 import com.jayveerraj.phone.data.Numbers
 import com.jayveerraj.phone.data.RecordCalls
 import com.jayveerraj.phone.data.Recents
 import com.jayveerraj.phone.data.SettingsState
+import com.jayveerraj.phone.missed.MissedCallsLogic
 import com.jayveerraj.phone.recording.AutoRecordTap
 import com.jayveerraj.phone.recording.autoRecordTap
 import com.jayveerraj.phone.reminder.CallReminder
@@ -143,5 +145,76 @@ class CallRemindersTest {
         val existing = listOf(CallReminder(1_000, "1", null, 1))
         assertEquals(1_001L, Reminders.nextId(existing, 1_000))
         assertEquals(5_000L, Reminders.nextId(existing, 5_000))
+    }
+}
+
+class MissedCallsTest {
+    private fun call(id: Long, number: String, type: Int = Calls.MISSED_TYPE, presentation: Int = Calls.PRESENTATION_ALLOWED) =
+        CallEntry(id, number, null, type, date = 1_000 - id, durationSeconds = 0, accountId = null, presentation = presentation)
+
+    @Test
+    fun countZeroAlwaysRemovesTheNotification() {
+        assertNull(MissedCallsLogic.summary(0, null, listOf(call(1, "+919876543210")), now = 0))
+        assertNull(MissedCallsLogic.summary(0, "+919876543210", null, now = 0))
+    }
+
+    @Test
+    fun oneMissedCallCanBeCalledBack() {
+        val summary = MissedCallsLogic.summary(1, "+919876543210", listOf(call(1, "+919876543210")), now = 0)!!
+        assertEquals(1, summary.count)
+        assertEquals(1L, summary.latest.id)
+        assertEquals("+919876543210", summary.singleCaller)
+    }
+
+    @Test
+    fun blockedCallsTelecomCountedAreNoMissedCalls() {
+        assertNull(MissedCallsLogic.summary(1, "+911401234567", listOf(call(1, "+911401234567", Calls.BLOCKED_TYPE)), now = 0))
+        assertNull(MissedCallsLogic.summary(2, null, emptyList(), now = 0))
+        val summary = MissedCallsLogic.summary(2, null, listOf(call(1, "+911401234567", Calls.BLOCKED_TYPE), call(2, "+919876543210")), now = 0)!!
+        assertEquals(1, summary.count)
+        assertEquals("+919876543210", summary.singleCaller)
+    }
+
+    @Test
+    fun severalCallsListEachCallerOnceNewestFirst() {
+        val calls = listOf(
+            call(1, "+919876543210"),
+            call(2, "+911111111111"),
+            call(3, "098765 43210"),
+            call(4, "", presentation = Calls.PRESENTATION_RESTRICTED),
+            call(5, "", presentation = Calls.PRESENTATION_UNKNOWN),
+        )
+        val summary = MissedCallsLogic.summary(5, null, calls, now = 0)!!
+        assertEquals(5, summary.count)
+        assertEquals(listOf(1L, 2L, 4L), summary.callers.map { it.id })
+        assertNull(summary.singleCaller)
+    }
+
+    @Test
+    fun severalCallsFromOneCallerCanStillBeCalledBack() {
+        val summary = MissedCallsLogic.summary(3, null, listOf(call(1, "+919876543210"), call(2, "09876543210"), call(3, "9876543210")), now = 0)!!
+        assertEquals(3, summary.count)
+        assertEquals("+919876543210", summary.singleCaller)
+        val hidden = MissedCallsLogic.summary(2, null, listOf(call(1, "", presentation = 2), call(2, "", presentation = 2)), now = 0)!!
+        assertNull(hidden.singleCaller)
+    }
+
+    @Test
+    fun withoutTheCallLogTelecomsExtrasAreUsed() {
+        val one = MissedCallsLogic.summary(1, "+919876543210", null, now = 42)!!
+        assertEquals(42L, one.latest.date)
+        assertEquals("+919876543210", one.singleCaller)
+        val hidden = MissedCallsLogic.summary(1, null, null, now = 42)!!
+        assertTrue(MissedCallsLogic.hidden(hidden.latest))
+        assertNull(hidden.singleCaller)
+        val several = MissedCallsLogic.summary(3, "+919876543210", null, now = 42)!!
+        assertEquals(3, several.count)
+        assertNull(several.singleCaller)
+        assertNull(MissedCallsLogic.summary(-1, null, null, now = 42))
+    }
+
+    @Test
+    fun aMissingCountFollowsTheCallLog() {
+        assertEquals(2, MissedCallsLogic.summary(-1, null, listOf(call(1, "1"), call(2, "2")), now = 0)!!.count)
     }
 }
