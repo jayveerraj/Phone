@@ -118,7 +118,9 @@ class CallService : InCallService() {
      * the number's series. Incoming calls also get the earlier calls with the number.
      */
     private fun identify(call: Call) {
-        val number = call.details.number() ?: return
+        val address = call.details.number() ?: return
+        // VoLTE conference participants can arrive as SIP addresses; the contact has the number.
+        val number = if (call.parent != null) ConferenceLogic.participantNumber(address) else address
         val isIncoming = call.details.callDirection == Call.Details.DIRECTION_INCOMING
         scope.launch {
             val result = withContext(Dispatchers.IO) {

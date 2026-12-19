@@ -1,6 +1,7 @@
 package com.jayveerraj.phone
 
 import android.provider.CallLog.Calls
+import android.telecom.Call
 import com.jayveerraj.phone.data.AnnounceCaller
 import com.jayveerraj.phone.data.CallEntry
 import com.jayveerraj.phone.data.KeyLongPress
@@ -20,6 +21,7 @@ import com.jayveerraj.phone.reminder.CallReminder
 import com.jayveerraj.phone.reminder.RemindIn
 import com.jayveerraj.phone.reminder.Reminders
 import com.jayveerraj.phone.telecom.AnnounceLogic
+import com.jayveerraj.phone.telecom.ConferenceLogic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -320,6 +322,48 @@ class CallerAnnouncementTest {
         assertEquals("+ 4 4 7 9 1 1 1 2 3 4 5 6", AnnounceLogic.digits("+44 7911 123456", "IN"))
         assertEquals("2 0 2 5 5 5 0 1 2 3", AnnounceLogic.digits("+1 (202) 555-0123", "US"))
         assertEquals("+ 9 1 9 8 7 6 5", AnnounceLogic.digits("+9198765", ""))
+    }
+}
+
+class ConferenceTest {
+    private val separate = Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE
+    private val disconnect = Call.Details.CAPABILITY_DISCONNECT_FROM_CONFERENCE
+    private val mute = Call.Details.CAPABILITY_MUTE
+
+    @Test
+    fun voLteParticipantAddressesBecomeNumbers() {
+        assertEquals("+919876543210", ConferenceLogic.participantNumber("+919876543210@ims.mnc001.mcc404.3gppnetwork.org;user=phone"))
+        assertEquals("+91 98765 43210", ConferenceLogic.participantNumber("+91 98765 43210;user=phone"))
+        assertEquals("09876543210", ConferenceLogic.participantNumber("09876543210@10.0.0.1"))
+    }
+
+    @Test
+    fun numbersAndOtherAddressesStayAsTheyAre() {
+        assertEquals("+91 98765 43210", ConferenceLogic.participantNumber("+91 98765 43210"))
+        assertEquals("*123#", ConferenceLogic.participantNumber("*123#"))
+        assertEquals("ann@example.com", ConferenceLogic.participantNumber("ann@example.com"))
+        assertEquals("@ims.example.com", ConferenceLogic.participantNumber("@ims.example.com"))
+        assertEquals("", ConferenceLogic.participantNumber(""))
+    }
+
+    @Test
+    fun privateAndEndFollowTheirOwnCapability() {
+        assertTrue(ConferenceLogic.canSplit(separate or mute, Call.STATE_ACTIVE))
+        assertFalse(ConferenceLogic.canDisconnect(separate or mute, Call.STATE_ACTIVE))
+        assertTrue(ConferenceLogic.canDisconnect(disconnect, Call.STATE_ACTIVE))
+        assertFalse(ConferenceLogic.canSplit(disconnect, Call.STATE_ACTIVE))
+        assertFalse(ConferenceLogic.canSplit(mute, Call.STATE_ACTIVE))
+        assertFalse(ConferenceLogic.canDisconnect(0, Call.STATE_ACTIVE))
+        assertTrue(ConferenceLogic.canDisconnect(separate or disconnect, Call.STATE_HOLDING))
+    }
+
+    @Test
+    fun peopleLeavingAreListedWithoutActionsAndThoseGoneAreNot() {
+        assertTrue(ConferenceLogic.listed(Call.STATE_DISCONNECTING))
+        assertFalse(ConferenceLogic.canSplit(separate or disconnect, Call.STATE_DISCONNECTING))
+        assertFalse(ConferenceLogic.canDisconnect(separate or disconnect, Call.STATE_DISCONNECTING))
+        assertFalse(ConferenceLogic.listed(Call.STATE_DISCONNECTED))
+        assertFalse(ConferenceLogic.canSplit(separate or disconnect, Call.STATE_DISCONNECTED))
     }
 }
 

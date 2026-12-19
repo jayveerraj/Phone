@@ -59,8 +59,23 @@ calling", or "Call from 9 8 7 6 5 4 3 2 1 0" digit by digit for numbers without 
 ### During a call
 
 Mute, keypad (tones), speaker, Bluetooth and wired headset, hold, add a call, swap and merge
-(conference), call waiting with *Hold & answer* or *End & answer*, and choosing the SIM when
+(conference, see [Conference calls](#conference-calls)), call waiting with *Hold & answer* or *End & answer*, and choosing the SIM when
 there's no default (with *Remember for this number*, see [A SIM for each number](#a-sim-for-each-number)).
+
+### Conference calls
+
+- After merging calls into a conference, tap **Manage** under *Conference call* to see who's in
+  it. The list follows the call: people show up as they join and disappear when they leave.
+- Each person shows their contact name, or the number. **Private** takes them out of the
+  conference into a call of their own; the conference waits on hold (tap it at the top to swap,
+  *Merge* brings everyone back together). **End** hangs up on just that person. Each button only
+  shows when the network allows it for that person.
+- The top says whether the conference is active (and for how long) or on hold. *End for everyone*
+  ends the whole conference.
+- It's part of the call screen, so it also works over the lock screen. Back or the arrow returns
+  to the call controls.
+- Some networks, often for VoLTE conferences, don't tell the phone who's in the conference. Phone
+  then says "Participants aren't available for this call"; *End for everyone* still works.
 
 ### Call recording
 

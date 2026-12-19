@@ -3,6 +3,7 @@ package com.jayveerraj.phone.call
 import android.app.KeyguardManager
 import android.telecom.CallAudioState
 import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
@@ -32,10 +33,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
@@ -44,6 +48,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,6 +75,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -89,6 +96,7 @@ import com.jayveerraj.phone.recording.RecorderState
 import com.jayveerraj.phone.telecom.CallManager
 import com.jayveerraj.phone.telecom.CallUi
 import com.jayveerraj.phone.telecom.Notifications
+import com.jayveerraj.phone.telecom.Participant
 import com.jayveerraj.phone.telecom.PhoneState
 import com.jayveerraj.phone.ui.AnswerGreen
 import com.jayveerraj.phone.ui.Avatar
@@ -120,19 +128,32 @@ fun CallScreen(actions: CallActions, onEnded: () -> Unit) {
     }
 
     val shown = primary ?: last
+    var managing by rememberSaveable { mutableStateOf(false) }
+    val conference = primary?.takeIf { it.conference && !it.ringing && !it.choosingSim }
+    // Closes the participants once the call on top is no longer a conference: split, ended, swapped, call waiting.
+    LaunchedEffect(conference != null) { if (conference == null) managing = false }
     Box(Modifier.fillMaxSize().background(Background).safeDrawingPadding()) {
         if (shown == null) return@Box
         val ended = primary == null
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             state.secondary?.takeIf { !ended && !it.ended }?.let { HeldCallBar(it, state) }
-            Spacer(Modifier.height(32.dp))
-            CallerHeader(shown, ended, recorder)
-            Spacer(Modifier.weight(1f))
-            when {
-                ended -> Spacer(Modifier.height(120.dp))
-                shown.ringing -> IncomingControls(shown, waiting = state.calls.any { it.call != shown.call && !it.ended }, actions = actions)
-                shown.choosingSim -> SimChooser(shown)
-                else -> OngoingControls(shown, state, recorder, actions)
+            if (managing && conference != null) {
+                ConferencePanel(conference, onClose = { managing = false }, modifier = Modifier.weight(1f))
+                Spacer(Modifier.height(16.dp))
+                RoundAction(PhoneIcons.CallEnd, stringResource(R.string.conference_end_for_everyone), HangUpRed, size = 76.dp) {
+                    CallManager.hangUp(conference.call)
+                }
+            } else {
+                Spacer(Modifier.height(32.dp))
+                CallerHeader(shown, ended, recorder)
+                if (conference != null) ManageButton { managing = true }
+                Spacer(Modifier.weight(1f))
+                when {
+                    ended -> Spacer(Modifier.height(120.dp))
+                    shown.ringing -> IncomingControls(shown, waiting = state.calls.any { it.call != shown.call && !it.ended }, actions = actions)
+                    shown.choosingSim -> SimChooser(shown)
+                    else -> OngoingControls(shown, state, recorder, actions)
+                }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -154,7 +175,7 @@ private fun CallerHeader(call: CallUi, ended: Boolean, recorder: RecorderState) 
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
         val detail = when {
-            call.conference -> pluralStringResource(R.plurals.conference_people, call.conferenceSize, call.conferenceSize)
+            call.conference -> call.conferenceSize.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.conference_people, it, it) }
             call.caller != null -> listOf(call.caller.label, Messaging.format(context, call.number.orEmpty())).filter { it.isNotBlank() }.joinToString(" · ")
             call.networkName != null && !call.hidden -> Messaging.format(context, call.number.orEmpty())
             else -> null
@@ -301,6 +322,115 @@ private fun HeldCallBar(call: CallUi, state: PhoneState) {
                 Text(stringResource(R.string.swap), style = MaterialTheme.typography.labelLarge, color = AnswerGreen)
             }
         }
+    }
+}
+
+@Composable
+private fun ManageButton(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, color = Color.White.copy(alpha = 0.12f), contentColor = Color.White, shape = CircleShape,
+        modifier = Modifier.padding(top = 16.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(PhoneIcons.Group, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.manage_conference), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/**
+ * The people in a conference, updated as they join and leave, each with *Private* and *End* where
+ * the network allows them. Part of the call screen itself, not a dialog, so it works over the lock screen.
+ */
+@Composable
+private fun ConferencePanel(call: CallUi, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    BackHandler(onBack = onClose)
+    val faded = Color.White.copy(alpha = 0.7f)
+    Column(modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = Color.White)
+            }
+            Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                Text(stringResource(R.string.conference_call), style = MaterialTheme.typography.titleLarge, color = Color.White)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val dot = when {
+                        call.onHold -> Color(0xFFFFD27A)
+                        call.active -> AnswerGreen
+                        else -> faded
+                    }
+                    Box(Modifier.size(8.dp).background(dot, CircleShape))
+                    Spacer(Modifier.width(6.dp))
+                    Text(conferenceStatus(call), style = MaterialTheme.typography.bodyMedium, color = faded)
+                }
+            }
+        }
+        if (call.participants.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    stringResource(R.string.conference_participants_unavailable),
+                    style = MaterialTheme.typography.bodyLarge, color = faded, textAlign = TextAlign.Center,
+                )
+            }
+        } else {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                call.participants.forEach { ParticipantRow(it, onPrivate = onClose) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun conferenceStatus(call: CallUi): String = when {
+    call.onHold -> stringResource(R.string.status_on_hold)
+    call.active && call.connectedAt > 0 -> stringResource(R.string.status_active_since, elapsed(call.connectedAt))
+    call.active -> stringResource(R.string.status_active)
+    else -> statusText(call, ended = false)
+}
+
+@Composable
+private fun ParticipantRow(participant: Participant, onPrivate: () -> Unit) {
+    val context = LocalContext.current
+    val number = if (participant.hidden) null else Messaging.format(context, participant.number.orEmpty())
+    val name = participant.caller?.name ?: participant.networkName ?: number ?: stringResource(R.string.unknown_caller)
+    val detail = when {
+        participant.leaving -> stringResource(R.string.status_leaving)
+        participant.caller != null || participant.networkName != null -> number
+        else -> null
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Avatar(name = if (participant.caller != null) name else null, photo = participant.caller?.photo)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            detail?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (participant.canSplit) {
+            Spacer(Modifier.width(8.dp))
+            PillButton(stringResource(R.string.conference_private), stringResource(R.string.conference_private_with, name), Color.White.copy(alpha = 0.14f)) {
+                onPrivate()
+                CallManager.splitFromConference(participant.call)
+            }
+        }
+        if (participant.canDisconnect) {
+            Spacer(Modifier.width(8.dp))
+            PillButton(stringResource(R.string.conference_end), stringResource(R.string.conference_end_with, name), HangUpRed) {
+                CallManager.disconnectFromConference(participant.call)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PillButton(label: String, description: String, color: Color, onClick: () -> Unit) {
+    Surface(onClick = onClick, color = color, contentColor = Color.White, shape = CircleShape) {
+        Text(
+            label, style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.clearAndSetSemantics { contentDescription = description }.padding(horizontal = 16.dp, vertical = 10.dp),
+        )
     }
 }
 

@@ -27,7 +27,10 @@ data class CallUi(
     val presentation: Int,
     val incoming: Boolean,
     val conference: Boolean,
+    /** The people in a conference ([participants]); 0 when the network doesn't report them. */
     val conferenceSize: Int,
+    /** A conference's people, in the order they joined; empty for other calls and for conferences without a list (many VoLTE ones). */
+    val participants: List<Participant>,
     /** When the call connected (System.currentTimeMillis based); 0 before that. */
     val connectedAt: Long,
     val account: PhoneAccountHandle?,
@@ -53,6 +56,47 @@ data class CallUi(
     val ended: Boolean get() = state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING
     val choosingSim: Boolean get() = state == Call.STATE_SELECT_PHONE_ACCOUNT
     val hidden: Boolean get() = number.isNullOrBlank() || presentation != TelecomManager.PRESENTATION_ALLOWED
+}
+
+/** One person in a conference call (a child call of the conference). */
+data class Participant(
+    val call: Call,
+    val state: Int,
+    val number: String?,
+    val presentation: Int,
+    val caller: CallerInfo?,
+    val networkName: String?,
+    /** Can talk privately: split out of the conference into a call of their own. */
+    val canSplit: Boolean,
+    /** Can be hung up on without ending the conference for everyone else. */
+    val canDisconnect: Boolean,
+) {
+    val leaving: Boolean get() = state == Call.STATE_DISCONNECTING
+    val hidden: Boolean get() = number.isNullOrBlank() || presentation != TelecomManager.PRESENTATION_ALLOWED
+}
+
+/** Logic with no Android dependency, so it can be unit tested on the JVM. */
+object ConferenceLogic {
+    private val phoneLike = Regex("""[+]?[\d\s\-().*#]*\d[\d\s\-().*#]*""")
+
+    /**
+     * The number of a conference participant. VoLTE conferences often give a SIP address
+     * ("+919876543210@ims.mnc001.mcc404.3gppnetwork.org;user=phone"): the number is the part
+     * before the domain. Addresses that aren't numbers ("ann@example.com") stay as they are.
+     */
+    fun participantNumber(address: String): String {
+        val user = address.substringBefore(';').substringBefore('@').trim()
+        return if (user != address.trim() && phoneLike.matches(user)) user else address
+    }
+
+    /** Participants who already left aren't listed; those leaving are, until they're gone. */
+    fun listed(state: Int): Boolean = state != Call.STATE_DISCONNECTED
+
+    fun canSplit(capabilities: Int, state: Int): Boolean =
+        capabilities and Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE != 0 && state != Call.STATE_DISCONNECTING && listed(state)
+
+    fun canDisconnect(capabilities: Int, state: Int): Boolean =
+        capabilities and Call.Details.CAPABILITY_DISCONNECT_FROM_CONFERENCE != 0 && state != Call.STATE_DISCONNECTING && listed(state)
 }
 
 /** Every call Phone knows about, with the one shown on top ([primary]) and the other one, if any. */
@@ -158,6 +202,7 @@ object CallManager {
         val details = call.details ?: return null
         val state = call.stateCompat()
         val conference = details.hasProperty(Call.Details.PROPERTY_CONFERENCE)
+        val participants = if (conference) call.children.mapNotNull(::participant) else emptyList()
         return CallUi(
             call = call,
             state = state,
@@ -165,7 +210,8 @@ object CallManager {
             presentation = details.handlePresentation,
             incoming = call in incoming,
             conference = conference,
-            conferenceSize = call.children.size,
+            conferenceSize = participants.size,
+            participants = participants,
             connectedAt = details.connectTimeMillis,
             account = details.accountHandle,
             canHold = details.can(Call.Details.CAPABILITY_HOLD) || details.can(Call.Details.CAPABILITY_SUPPORT_HOLD),
@@ -178,6 +224,22 @@ object CallManager {
             history = histories[call],
             identified = call in callers,
             disconnectLabel = details.disconnectCause?.label?.toString()?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    private fun participant(call: Call): Participant? {
+        val details = call.details ?: return null
+        val state = call.stateCompat()
+        if (!ConferenceLogic.listed(state)) return null
+        return Participant(
+            call = call,
+            state = state,
+            number = details.number()?.let(ConferenceLogic::participantNumber),
+            presentation = details.handlePresentation,
+            caller = callers[call],
+            networkName = details.networkName(),
+            canSplit = ConferenceLogic.canSplit(details.callCapabilities, state),
+            canDisconnect = ConferenceLogic.canDisconnect(details.callCapabilities, state),
         )
     }
 
@@ -212,6 +274,12 @@ object CallManager {
         if (other != null) primary.conference(other)
         else if (primary.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)) primary.mergeConference()
     }
+
+    /** Takes one person out of a conference into a call of their own; Telecom holds the conference. */
+    fun splitFromConference(participant: Call) = participant.splitFromConference()
+
+    /** Hangs up on one person in a conference; the others stay connected. */
+    fun disconnectFromConference(participant: Call) = participant.disconnect()
 
     fun setMuted(muted: Boolean) {
         service?.setMuted(muted)
