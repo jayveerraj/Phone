@@ -1,6 +1,7 @@
 package com.jayveerraj.phone
 
 import android.provider.CallLog.Calls
+import com.jayveerraj.phone.data.AnnounceCaller
 import com.jayveerraj.phone.data.CallEntry
 import com.jayveerraj.phone.data.KeyLongPress
 import com.jayveerraj.phone.data.NumberKind
@@ -18,6 +19,7 @@ import com.jayveerraj.phone.recording.autoRecordTap
 import com.jayveerraj.phone.reminder.CallReminder
 import com.jayveerraj.phone.reminder.RemindIn
 import com.jayveerraj.phone.reminder.Reminders
+import com.jayveerraj.phone.telecom.AnnounceLogic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -268,6 +270,56 @@ class SimChoicesTest {
         assertEquals(emptyMap<String, SimKey>(), SimChoices.decode("not json"))
         val decoded = SimChoices.decode("""{"1":{"component":"a/.B"},"2":{"id":"1"},"3":5,"4":{"component":"a/.B","id":"7"}}""")
         assertEquals(mapOf("4" to SimKey("a/.B", "7")), decoded)
+    }
+}
+
+class CallerAnnouncementTest {
+    private val ringing = AnnounceLogic.RingingCall(hidden = false, spam = false, otherCalls = false, silenced = false)
+    private val ringer = AnnounceLogic.Ringer(normal = true, volume = 5, headphones = false, dndAllows = true)
+
+    @Test
+    fun onlyIdentifiedCallersRingingAloneAreAnnounced() {
+        assertTrue(AnnounceLogic.wanted(AnnounceCaller.ALWAYS, ringing))
+        assertTrue(AnnounceLogic.wanted(AnnounceCaller.HEADPHONES, ringing))
+        assertFalse(AnnounceLogic.wanted(AnnounceCaller.NEVER, ringing))
+        assertFalse(AnnounceLogic.wanted(AnnounceCaller.ALWAYS, ringing.copy(hidden = true)))
+        assertFalse(AnnounceLogic.wanted(AnnounceCaller.ALWAYS, ringing.copy(spam = true)))
+        assertFalse(AnnounceLogic.wanted(AnnounceCaller.ALWAYS, ringing.copy(otherCalls = true)))
+        assertFalse(AnnounceLogic.wanted(AnnounceCaller.ALWAYS, ringing.copy(silenced = true)))
+    }
+
+    @Test
+    fun announcementsAreOnlyHeardWhenTheRingtoneIs() {
+        assertTrue(AnnounceLogic.audible(AnnounceCaller.ALWAYS, ringer))
+        assertFalse(AnnounceLogic.audible(AnnounceCaller.ALWAYS, ringer.copy(normal = false)))
+        assertFalse(AnnounceLogic.audible(AnnounceCaller.ALWAYS, ringer.copy(volume = 0)))
+        assertFalse(AnnounceLogic.audible(AnnounceCaller.ALWAYS, ringer.copy(dndAllows = false)))
+        assertFalse(AnnounceLogic.audible(AnnounceCaller.NEVER, ringer.copy(headphones = true)))
+    }
+
+    @Test
+    fun headphonesOnlyNeedsHeadphones() {
+        assertFalse(AnnounceLogic.audible(AnnounceCaller.HEADPHONES, ringer))
+        assertTrue(AnnounceLogic.audible(AnnounceCaller.HEADPHONES, ringer.copy(headphones = true)))
+        assertFalse(AnnounceLogic.audible(AnnounceCaller.HEADPHONES, ringer.copy(headphones = true, normal = false)))
+    }
+
+    @Test
+    fun namesAreSaidAndOtherwiseTheNumber() {
+        assertEquals(AnnounceLogic.Spoken.Name("Ann Lee"), AnnounceLogic.spoken(" Ann Lee ", "+919876543210", "IN"))
+        assertEquals(AnnounceLogic.Spoken.Number("9 8 7 6 5 4 3 2 1 0"), AnnounceLogic.spoken(" ", "+919876543210", "IN"))
+        assertEquals(AnnounceLogic.Spoken.Number("1 2 3"), AnnounceLogic.spoken(null, "123", "IN"))
+        assertNull(AnnounceLogic.spoken(null, null, "IN"))
+        assertNull(AnnounceLogic.spoken(null, "+", "IN"))
+    }
+
+    @Test
+    fun numbersAreSpokenDigitByDigitWithoutTheHomeCallingCode() {
+        assertEquals("9 8 7 6 5 4 3 2 1 0", AnnounceLogic.digits("+91 98765 43210", "IN"))
+        assertEquals("0 9 8 7 6 5 4 3 2 1 0", AnnounceLogic.digits("098765-43210", "in"))
+        assertEquals("+ 4 4 7 9 1 1 1 2 3 4 5 6", AnnounceLogic.digits("+44 7911 123456", "IN"))
+        assertEquals("2 0 2 5 5 5 0 1 2 3", AnnounceLogic.digits("+1 (202) 555-0123", "US"))
+        assertEquals("+ 9 1 9 8 7 6 5", AnnounceLogic.digits("+9198765", ""))
     }
 }
 

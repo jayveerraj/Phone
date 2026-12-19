@@ -227,6 +227,13 @@
     <string name="always_full_screen_text">Show the call screen even while you use another app. Off: a banner at the top while the phone is unlocked.</string>
     <string name="network_name_for_contacts">Network name for contacts</string>
     <string name="network_name_for_contacts_text">For saved contacts too, show the caller name your network sends, in small text under the contact\'s name. Only when the network sends one.</string>
+    <string name="announce_caller">Announce caller</string>
+    <string name="announce_caller_text">Says who\'s calling while the phone rings, at ring volume. Not for hidden numbers, calls SpamWall labelled or while you\'re on another call, and not while the phone is on silent or vibrate or Do Not Disturb silences the call. Volume keys or Silence stop it.</string>
+    <string name="announce_never">Never</string>
+    <string name="announce_always">Always</string>
+    <string name="announce_headphones">Only with headphones or Bluetooth</string>
+    <string name="announce_name">%1$s is calling</string>
+    <string name="announce_number">Call from %1$s</string>
     <string name="default_phone_app">Default phone app</string>
     <string name="notifications">Notifications</string>
     <string name="full_screen_access">Full screen access</string>

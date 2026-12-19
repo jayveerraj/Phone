@@ -31,6 +31,10 @@
         <!-- Quick replies on WhatsApp. -->
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
+        <!-- The text-to-speech engine that announces callers. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <application

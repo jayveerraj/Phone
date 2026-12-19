@@ -38,15 +38,19 @@ class CallService : InCallService() {
     /** The ringing call announced with a heads-up (phone locked, or full screen turned off). */
     private var headsUpCall: Call? = null
 
+    private val announcer by lazy { CallerAnnouncer(this) }
+
     override fun onCreate() {
         super.onCreate()
         CallManager.service = this
         CallManager.onCallStateChanged = { CallRecorder.onCallStateChanged(this, it) }
         scope.launch { CallManager.state.collect(::updateNotification) }
+        scope.launch { CallManager.state.collect(announcer::update) }
     }
 
     override fun onDestroy() {
         scope.cancel()
+        announcer.release()
         if (CallManager.service === this) {
             CallManager.service = null
             CallManager.onCallStateChanged = null
@@ -89,6 +93,15 @@ class CallService : InCallService() {
         super.onBringToForeground(showDialpad)
         showCallScreen()
     }
+
+    /** Telecom silenced the ringtone: the volume or power key, the Silence button, a watch... */
+    override fun onSilenceRinger() {
+        super.onSilenceRinger()
+        silenceAnnouncement()
+    }
+
+    /** Stops announcing the ringing call at once, without waiting for Telecom's [onSilenceRinger]. */
+    fun silenceAnnouncement() = announcer.silence()
 
     private fun showCallScreen() {
         runCatching { startActivity(CallActivity.intent(this)) }

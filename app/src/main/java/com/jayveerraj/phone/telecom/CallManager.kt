@@ -42,6 +42,8 @@ data class CallUi(
     val kind: NumberKind?,
     /** Earlier calls with this number; only looked up for incoming calls. */
     val history: CallHistory?,
+    /** The contact, SpamWall and series lookup has finished: [caller], [spam] and [kind] are final. */
+    val identified: Boolean,
     val disconnectLabel: String?,
 ) {
     val ringing: Boolean get() = state == Call.STATE_RINGING
@@ -174,6 +176,7 @@ object CallManager {
             spam = spam[call],
             kind = kinds[call],
             history = histories[call],
+            identified = call in callers,
             disconnectLabel = details.disconnectCause?.label?.toString()?.takeIf { it.isNotBlank() },
         )
     }

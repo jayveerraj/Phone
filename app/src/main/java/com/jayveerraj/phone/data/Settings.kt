@@ -11,6 +11,9 @@ import org.json.JSONArray
 /** Which calls are recorded automatically once they connect. */
 enum class RecordCalls { INCOMING, ALL }
 
+/** When Phone says who's calling while the phone rings. */
+enum class AnnounceCaller { NEVER, ALWAYS, HEADPHONES }
+
 /** Where the recorder takes its sound from; phones differ in which one hears the call best. */
 enum class RecordSource(val audioSource: Int) {
     MIC(MediaRecorder.AudioSource.MIC),
@@ -24,6 +27,7 @@ data class SettingsState(
     val alwaysFullScreen: Boolean = true,
     /** Saved contacts also show the caller name the network sends, in small text under the contact's name. */
     val networkNameForContacts: Boolean = false,
+    val announceCaller: AnnounceCaller = AnnounceCaller.NEVER,
     val autoRecord: Boolean = false,
     val recordCalls: RecordCalls = RecordCalls.INCOMING,
     val recordSource: RecordSource = RecordSource.MIC,
@@ -48,6 +52,7 @@ class Settings(context: Context) {
         prefs.edit {
             putBoolean(KEY_FULL_SCREEN, next.alwaysFullScreen)
             putBoolean(KEY_NETWORK_NAME, next.networkNameForContacts)
+            putString(KEY_ANNOUNCE_CALLER, next.announceCaller.name)
             putBoolean(KEY_AUTO_RECORD, next.autoRecord)
             putString(KEY_RECORD_CALLS, next.recordCalls.name)
             putString(KEY_RECORD_SOURCE, next.recordSource.name)
@@ -66,6 +71,7 @@ class Settings(context: Context) {
         return SettingsState(
             alwaysFullScreen = prefs.getBoolean(KEY_FULL_SCREEN, defaults.alwaysFullScreen),
             networkNameForContacts = prefs.getBoolean(KEY_NETWORK_NAME, defaults.networkNameForContacts),
+            announceCaller = enumOr(prefs.getString(KEY_ANNOUNCE_CALLER, null), defaults.announceCaller),
             autoRecord = prefs.getBoolean(KEY_AUTO_RECORD, defaults.autoRecord),
             recordCalls = enumOr(prefs.getString(KEY_RECORD_CALLS, null), defaults.recordCalls),
             recordSource = enumOr(prefs.getString(KEY_RECORD_SOURCE, null), defaults.recordSource),
@@ -81,6 +87,7 @@ class Settings(context: Context) {
     private companion object {
         const val KEY_FULL_SCREEN = "always_full_screen"
         const val KEY_NETWORK_NAME = "network_name_for_contacts"
+        const val KEY_ANNOUNCE_CALLER = "announce_caller"
         const val KEY_AUTO_RECORD = "auto_record"
         const val KEY_RECORD_CALLS = "record_calls"
         const val KEY_RECORD_SOURCE = "record_source"

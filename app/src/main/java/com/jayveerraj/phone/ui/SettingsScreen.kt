@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jayveerraj.phone.BuildConfigInfo
 import com.jayveerraj.phone.R
 import com.jayveerraj.phone.app
+import com.jayveerraj.phone.data.AnnounceCaller
 import com.jayveerraj.phone.data.RecordCalls
 import com.jayveerraj.phone.data.RecordSource
 
@@ -85,6 +86,30 @@ fun SettingsScreen(viewModel: MainViewModel, setup: Setup, activity: MainActivit
                 stringResource(R.string.network_name_for_contacts), stringResource(R.string.network_name_for_contacts_text),
                 settings.networkNameForContacts,
             ) { value -> store.update { it.copy(networkNameForContacts = value) } }
+            var announceDialog by remember { mutableStateOf(false) }
+            NavRow(stringResource(R.string.announce_caller), announceLabel(settings.announceCaller)) { announceDialog = true }
+            if (announceDialog) {
+                AlertDialog(
+                    onDismissRequest = { announceDialog = false },
+                    title = { Text(stringResource(R.string.announce_caller)) },
+                    text = {
+                        Column {
+                            Text(
+                                stringResource(R.string.announce_caller_text),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(bottom = 8.dp),
+                            )
+                            AnnounceCaller.entries.forEach { choice ->
+                                RadioRow(announceLabel(choice), settings.announceCaller == choice) {
+                                    store.update { it.copy(announceCaller = choice) }
+                                    announceDialog = false
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { announceDialog = false }) { Text(stringResource(R.string.close)) } },
+                )
+            }
             StatusRow(stringResource(R.string.default_phone_app), setup.defaultDialer) { activity.requestDefaultDialer() }
             StatusRow(stringResource(R.string.notifications), setup.notifications) { activity.openNotificationSettings() }
             StatusRow(stringResource(R.string.full_screen_access), setup.fullScreen) { activity.openFullScreenSettings() }
@@ -182,6 +207,15 @@ fun SettingsScreen(viewModel: MainViewModel, setup: Setup, activity: MainActivit
 
 private const val SPAMWALL_URL = "https://github.com/jayveerraj/SpamWall"
 private const val SOURCE_URL = "https://github.com/jayveerraj/Phone"
+
+@Composable
+private fun announceLabel(choice: AnnounceCaller): String = stringResource(
+    when (choice) {
+        AnnounceCaller.NEVER -> R.string.announce_never
+        AnnounceCaller.ALWAYS -> R.string.announce_always
+        AnnounceCaller.HEADPHONES -> R.string.announce_headphones
+    }
+)
 
 @Composable
 private fun sourceLabel(source: RecordSource): String = stringResource(

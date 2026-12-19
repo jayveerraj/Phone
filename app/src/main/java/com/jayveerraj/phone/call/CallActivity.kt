@@ -98,13 +98,19 @@ class CallActivity : ComponentActivity() {
     }
 
     /** Volume keys silence the ringtone, like on every phone. */
-    @SuppressLint("MissingPermission")
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if ((keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP) && CallManager.ringing() != null) {
-            runCatching { getSystemService(TelecomManager::class.java).silenceRinger() }
+            silenceRinger()
             return true
         }
         return super.onKeyDown(keyCode, event)
+    }
+
+    /** Silences the ringtone and the caller's announcement. */
+    @SuppressLint("MissingPermission")
+    private fun silenceRinger() {
+        CallManager.service?.silenceAnnouncement()
+        runCatching { getSystemService(TelecomManager::class.java).silenceRinger() }
     }
 
     /** Turns the screen off at the ear during a call on the earpiece. */
@@ -130,10 +136,7 @@ class CallActivity : ComponentActivity() {
     }
 
     private val actions = object : CallActions {
-        @SuppressLint("MissingPermission")
-        override fun silence() {
-            runCatching { getSystemService(TelecomManager::class.java).silenceRinger() }
-        }
+        override fun silence() = silenceRinger()
 
         override fun block(call: CallUi) {
             val number = call.number ?: return

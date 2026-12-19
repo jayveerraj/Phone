@@ -40,6 +40,22 @@ network and the number itself reliably say, all worked out on the phone:
 Phone doesn't show the operator or state a number belongs to: since number portability, the
 number no longer tells them reliably.
 
+### Announce caller
+
+*Settings → Announce caller* has Phone say who's calling while the phone rings: "Ann Lee is
+calling", or "Call from 9 8 7 6 5 4 3 2 1 0" digit by digit for numbers without a name. Choose
+**Always** or **Only with headphones or Bluetooth**; it's off (**Never**) until you turn it on.
+
+- The first announcement comes after about one ring, then again every few seconds while the phone
+  keeps ringing. Answering, declining, the volume keys or *Silence* stop it at once.
+- It plays like the ringtone, at ring volume, on the speaker and connected headphones. It stays
+  quiet whenever the ringtone would: in silent or vibrate mode, or when Do Not Disturb silences the
+  call. Callers Do Not Disturb lets through (starred contacts, repeat callers) are announced.
+- Hidden numbers, calls SpamWall labelled and calls that come in during another call are never
+  announced.
+- It uses Android's text-to-speech engine (Speech Services by Google on most phones), in the
+  language set there. Phone only starts it while a call rings.
+
 ### During a call
 
 Mute, keypad (tones), speaker, Bluetooth and wired headset, hold, add a call, swap and merge
