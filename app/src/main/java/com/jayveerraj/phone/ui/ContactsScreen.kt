@@ -2,10 +2,12 @@ package com.jayveerraj.phone.ui
 
 import android.content.Intent
 import android.provider.ContactsContract
+import android.telecom.PhoneAccountHandle
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -22,11 +25,15 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -57,6 +64,9 @@ import com.jayveerraj.phone.app
 import com.jayveerraj.phone.data.Contact
 import com.jayveerraj.phone.data.Messaging
 import com.jayveerraj.phone.data.Numbers
+import com.jayveerraj.phone.data.RememberedSims
+import com.jayveerraj.phone.data.Sim
+import com.jayveerraj.phone.data.Sims
 
 @Composable
 fun ContactsTab(viewModel: MainViewModel, block: (String) -> Unit) {
@@ -194,6 +204,8 @@ fun ContactSheet(contact: Contact, block: (String) -> Unit, onDismiss: () -> Uni
     val context = LocalContext.current
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val whatsApp = remember { Messaging.whatsAppPackage(context) != null }
+    val sims = remember { Sims.list(context) }
+    val remembered by context.app.rememberedSims.choices.collectAsStateWithLifecycle()
     var confirmBlock by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
@@ -209,6 +221,7 @@ fun ContactSheet(contact: Contact, block: (String) -> Unit, onDismiss: () -> Uni
                     Column(Modifier.weight(1f)) {
                         Text(Messaging.format(context, number.number), style = MaterialTheme.typography.titleMedium)
                         Text(number.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (sims.size > 1) SimForNumber(number.number, sims, RememberedSims.find(remembered, number.number, sims))
                     }
                     FilledTonalIconButton(onClick = { onDismiss(); Dialer.call(context, number.number) }) {
                         Icon(Icons.Filled.Call, contentDescription = stringResource(R.string.call))
@@ -244,5 +257,37 @@ fun ContactSheet(contact: Contact, block: (String) -> Unit, onDismiss: () -> Uni
             onDismiss()
             contact.numbers.forEach { block(it.number) }
         }, onDismiss = { confirmBlock = false })
+    }
+}
+
+/** The SIM calls to [number] go out on ([current], remembered, or the default SIM), and a menu to change it. */
+@Composable
+private fun SimForNumber(number: String, sims: List<Sim>, current: PhoneAccountHandle?) {
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    val label = sims.firstOrNull { it.handle == current }?.let { stringResource(R.string.calls_on_sim, it.label) }
+        ?: stringResource(R.string.sim_default)
+    Box {
+        Row(
+            Modifier.clickable(onClickLabel = stringResource(R.string.choose_sim)) { menu = true }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.sim_default)) },
+                trailingIcon = { if (current == null) Icon(Icons.Filled.Check, contentDescription = null) },
+                onClick = { menu = false; context.app.rememberedSims.set(number, null) },
+            )
+            sims.forEach { sim ->
+                DropdownMenuItem(
+                    text = { Text(sim.label) },
+                    trailingIcon = { if (current == sim.handle) Icon(Icons.Filled.Check, contentDescription = null) },
+                    onClick = { menu = false; context.app.rememberedSims.set(number, sim.handle) },
+                )
+            }
+        }
     }
 }

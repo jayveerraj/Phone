@@ -26,12 +26,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +55,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,6 +67,7 @@ import com.jayveerraj.phone.data.Contact
 import com.jayveerraj.phone.data.KeyLongPress
 import com.jayveerraj.phone.data.Messaging
 import com.jayveerraj.phone.data.Numbers
+import com.jayveerraj.phone.data.RememberedSims
 import com.jayveerraj.phone.data.SpeedDials
 
 private val keys = listOf(
@@ -86,6 +90,7 @@ fun DialpadPanel(
     viewModel: MainViewModel,
     initial: String,
     onClose: () -> Unit,
+    /** The number and the SIM to call it on, chosen or remembered; null is the default SIM. */
     onCall: (String, PhoneAccountHandle?) -> Unit,
 ) {
     val context = LocalContext.current
@@ -94,7 +99,16 @@ fun DialpadPanel(
     val sims by viewModel.sims.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     var number by rememberSaveable(initial) { mutableStateOf(Numbers.dialable(initial)) }
-    var sim by remember { mutableStateOf<PhoneAccountHandle?>(null) }
+    val remembered by context.app.rememberedSims.choices.collectAsStateWithLifecycle()
+    // Until a chip is tapped, the dialpad uses the SIM remembered for the number it calls.
+    var simPicked by remember { mutableStateOf(false) }
+    var pickedSim by remember { mutableStateOf<PhoneAccountHandle?>(null) }
+    // Null until the checkbox is tapped: then it shows whether the typed number has a remembered SIM.
+    var rememberTapped by remember(number.isEmpty()) { mutableStateOf<Boolean?>(null) }
+    fun simFor(n: String): PhoneAccountHandle? = if (simPicked) pickedSim else RememberedSims.find(remembered, n, sims)
+    val sim = simFor(number)
+    val canRemember = sims.size > 1 && Numbers.key(number).isNotEmpty()
+    val rememberChecked = canRemember && (rememberTapped ?: (RememberedSims.find(remembered, number, sims) != null))
     val toneGenerator = remember { runCatching { ToneGenerator(AudioManager.STREAM_DTMF, 70) }.getOrNull() }
     DisposableEffect(Unit) { onDispose { toneGenerator?.release() } }
     BackHandler(onBack = onClose)
@@ -115,12 +129,24 @@ fun DialpadPanel(
     var assignKey by rememberSaveable { mutableStateOf<Int?>(null) }
     var pickKey by rememberSaveable { mutableStateOf<Int?>(null) }
 
+    /** Calls [n] (what's typed, or a matching contact's number), remembering the SIM when the checkbox says so. */
+    fun call(n: String) {
+        val account = simFor(n)
+        if (canRemember) {
+            when {
+                rememberChecked -> context.app.rememberedSims.set(n, account)
+                rememberTapped == false -> context.app.rememberedSims.set(n, null)
+            }
+        }
+        onCall(n, account)
+    }
+
     fun longPress(key: Char) {
         when (val action = SpeedDials.longPress(key, number, settings.speedDial)) {
             KeyLongPress.Press -> press(key)
             is KeyLongPress.Type -> number += action.text
             KeyLongPress.Voicemail -> if (Dialer.callVoicemail(context, sim)) onClose()
-            is KeyLongPress.Call -> onCall(action.entry.number, sim)
+            is KeyLongPress.Call -> onCall(action.entry.number, simFor(action.entry.number))
             is KeyLongPress.Assign -> assignKey = action.key
         }
     }
@@ -136,7 +162,7 @@ fun DialpadPanel(
                     val match = contact.numbers.firstOrNull { n -> n.number.filter { it.isDigit() }.contains(number.filter { it.isDigit() }) }
                         ?: contact.defaultNumber
                     Row(
-                        Modifier.fillMaxWidth().clickable { match?.let { onCall(it.number, sim) } }.padding(horizontal = 16.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().clickable { match?.let { call(it.number) } }.padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Avatar(contact.name, contact.photo, size = 40.dp)
@@ -244,16 +270,29 @@ fun DialpadPanel(
                     Modifier.fillMaxWidth().padding(top = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 ) {
-                    FilterChip(selected = sim == null, onClick = { sim = null }, label = { Text(stringResource(R.string.sim_default)) })
+                    FilterChip(selected = sim == null, onClick = { simPicked = true; pickedSim = null }, label = { Text(stringResource(R.string.sim_default)) })
                     sims.forEach { s ->
-                        FilterChip(selected = sim == s.handle, onClick = { sim = s.handle }, label = { Text(s.label) })
+                        FilterChip(selected = sim == s.handle, onClick = { simPicked = true; pickedSim = s.handle }, label = { Text(s.label) })
                     }
+                }
+                // Always there (disabled while nothing is typed), so the keys don't move on the first digit.
+                Row(
+                    Modifier.align(Alignment.CenterHorizontally)
+                        .toggleable(value = rememberChecked, enabled = canRemember, role = Role.Checkbox, onValueChange = { rememberTapped = it })
+                        .padding(end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = rememberChecked, onCheckedChange = null, enabled = canRemember, modifier = Modifier.padding(12.dp))
+                    Text(
+                        stringResource(R.string.remember_sim_for_number), style = MaterialTheme.typography.bodyMedium,
+                        color = if (canRemember) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    )
                 }
             }
             Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier.size(72.dp).background(AnswerGreen, CircleShape).clickable(enabled = number.isNotEmpty()) {
-                        onCall(number, sim)
+                        call(number)
                     },
                     contentAlignment = Alignment.Center,
                 ) {

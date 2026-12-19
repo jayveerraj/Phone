@@ -8,6 +8,8 @@ import com.jayveerraj.phone.data.Numbers
 import com.jayveerraj.phone.data.RecordCalls
 import com.jayveerraj.phone.data.Recents
 import com.jayveerraj.phone.data.SettingsState
+import com.jayveerraj.phone.data.SimChoices
+import com.jayveerraj.phone.data.SimKey
 import com.jayveerraj.phone.data.SpeedDialEntry
 import com.jayveerraj.phone.data.SpeedDials
 import com.jayveerraj.phone.missed.MissedCallsLogic
@@ -221,6 +223,51 @@ class SpeedDialTest {
             """{"1":{"number":"123"},"10":{"number":"123"},"x":{"number":"123"},"3":{"number":" "},"4":5,"6":{"number":"456"}}""",
         )
         assertEquals(mapOf(6 to SpeedDialEntry("456", null)), decoded)
+    }
+}
+
+class SimChoicesTest {
+    private val sim1 = SimKey("com.android.phone/com.android.services.telephony.TelephonyConnectionService", "1")
+    private val sim2 = SimKey("com.android.phone/com.android.services.telephony.TelephonyConnectionService", "2")
+    private val sip = SimKey("com.example.sip/.SipService", "1")
+
+    @Test
+    fun theSameNumberWrittenDifferentlyGetsTheRememberedSim() {
+        val choices = SimChoices.set(emptyMap(), "+91 98765 43210", sim2)
+        assertEquals(sim2, SimChoices.pick(choices, "098765-43210", listOf(sim1, sim2)) { it })
+        assertNull(SimChoices.pick(choices, "+91 98765 43211", listOf(sim1, sim2)) { it })
+    }
+
+    @Test
+    fun choosingAgainReplacesAndNullForgets() {
+        val first = SimChoices.set(emptyMap(), "9876543210", sim1)
+        val changed = SimChoices.set(first, "+919876543210", sim2)
+        assertEquals(mapOf("9876543210" to sim2), changed)
+        assertEquals(emptyMap<String, SimKey>(), SimChoices.set(changed, "09876543210", null))
+        assertEquals(first, SimChoices.set(first, "*#", sim2))
+    }
+
+    @Test
+    fun aSimThatIsGoneOrASingleSimPhoneFallsBackToNormal() {
+        val choices = SimChoices.set(emptyMap(), "9876543210", sim2)
+        // Matched by component and id: another app's account with the same id isn't the same SIM.
+        assertNull(SimChoices.pick(choices, "9876543210", listOf(sim1, sip)) { it })
+        assertNull(SimChoices.pick(choices, "9876543210", listOf(sim2)) { it })
+        assertNull(SimChoices.pick(choices, "", listOf(sim1, sim2)) { it })
+    }
+
+    @Test
+    fun storageKeepsComponentAndId() {
+        val choices = mapOf("9876543210" to sim2, "121" to sip)
+        assertEquals(choices, SimChoices.decode(SimChoices.encode(choices)))
+    }
+
+    @Test
+    fun unreadableOrIncompleteStorageIsSkipped() {
+        assertEquals(emptyMap<String, SimKey>(), SimChoices.decode(null))
+        assertEquals(emptyMap<String, SimKey>(), SimChoices.decode("not json"))
+        val decoded = SimChoices.decode("""{"1":{"component":"a/.B"},"2":{"id":"1"},"3":5,"4":{"component":"a/.B","id":"7"}}""")
+        assertEquals(mapOf("4" to SimKey("a/.B", "7")), decoded)
     }
 }
 

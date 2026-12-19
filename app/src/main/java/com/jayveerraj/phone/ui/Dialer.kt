@@ -15,23 +15,30 @@ import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.widget.Toast
 import com.jayveerraj.phone.R
+import com.jayveerraj.phone.app
+import com.jayveerraj.phone.data.Sims
 
 /** Starting calls and handing numbers to other apps. */
 object Dialer {
     fun isDefault(context: Context): Boolean =
         context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true
 
-    /** Places a call through Telecom, on [account] when given (otherwise the default SIM or a SIM prompt). */
+    /**
+     * Places a call through Telecom, on [account] when given, otherwise on the SIM remembered for
+     * [number] (or the default SIM or a SIM prompt). [useRemembered] is false when the caller
+     * already chose, like the dialpad's *Default SIM*.
+     */
     @SuppressLint("MissingPermission")
-    fun call(context: Context, number: String, account: PhoneAccountHandle? = null) {
+    fun call(context: Context, number: String, account: PhoneAccountHandle? = null, useRemembered: Boolean = true) {
         if (number.isBlank()) return
         val uri = Uri.fromParts("tel", number, null)
         if (context.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
             open(context, Intent(Intent.ACTION_DIAL, uri))
             return
         }
+        val sim = account ?: if (useRemembered) context.app.rememberedSims.forNumber(number, Sims.list(context)) else null
         val extras = Bundle()
-        if (account != null) extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account)
+        if (sim != null) extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, sim)
         runCatching { context.getSystemService(TelecomManager::class.java).placeCall(uri, extras) }
             .onFailure { Toast.makeText(context, R.string.call_failed, Toast.LENGTH_SHORT).show() }
     }

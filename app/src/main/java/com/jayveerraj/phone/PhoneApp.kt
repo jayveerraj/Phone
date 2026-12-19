@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import com.jayveerraj.phone.data.Blocker
 import com.jayveerraj.phone.data.ContactsRepository
+import com.jayveerraj.phone.data.RememberedSims
 import com.jayveerraj.phone.data.Settings
 import com.jayveerraj.phone.data.SpamWallLink
 import com.jayveerraj.phone.missed.MissedCalls
@@ -28,6 +29,7 @@ class PhoneApp : Application() {
     val recordings by lazy { RecordingIndex(this) }
     val reminders by lazy { CallReminders(this) }
     val missedCalls by lazy { MissedCalls(this) }
+    val rememberedSims by lazy { RememberedSims(this) }
 
     override fun onCreate() {
         super.onCreate()

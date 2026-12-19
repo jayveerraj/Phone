@@ -173,7 +173,7 @@ fun HomeScreen(viewModel: MainViewModel, setup: Setup, activity: MainActivity, o
                 onClose = { dialpad = null },
                 onCall = { number, sim ->
                     dialpad = null
-                    Dialer.call(context, number, sim)
+                    Dialer.call(context, number, sim, useRemembered = false)
                 },
             )
         }

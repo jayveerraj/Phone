@@ -176,6 +176,8 @@
     <!-- Dialpad -->
     <string name="backspace">Delete digit</string>
     <string name="sim_default">Default SIM</string>
+    <string name="remember_sim_for_number">Remember for this number</string>
+    <string name="calls_on_sim">Calls on %1$s</string>
     <string name="call_failed">The call couldn\'t be started</string>
     <string name="no_app_found">No app can do this</string>
     <string name="call_voicemail">Call voicemail</string>

@@ -44,7 +44,7 @@ number no longer tells them reliably.
 
 Mute, keypad (tones), speaker, Bluetooth and wired headset, hold, add a call, swap and merge
 (conference), call waiting with *Hold & answer* or *End & answer*, and choosing the SIM when
-there's no default.
+there's no default (with *Remember for this number*, see [A SIM for each number](#a-sim-for-each-number)).
 
 ### Call recording
 
@@ -134,13 +134,34 @@ Phone shows missed calls itself, instead of Android's plain notification:
 - Once you've typed something, long-pressing a key just types it: a slow press in the middle of
   a number never calls anyone.
 
+### A SIM for each number
+
+On dual SIM phones, Phone remembers which SIM to call a number on, for example your office on
+the work SIM and family on the other one:
+
+- Tick **Remember for this number** under the SIM chips on the dialpad, or under the SIMs on the
+  call screen when Android asks which SIM to use. On the dialpad the box is already ticked for a
+  number with a remembered SIM: choose another SIM to change it, untick it to forget it.
+- From then on, calls to that number from Recents, Contacts, Favorites, speed dial, the dialpad
+  and the missed call and reminder notifications go out on that SIM, however the number is
+  written (`+91 98765 43210`, `098765-43210`).
+- A contact's numbers show the SIM they're called on (*Calls on SIM 2*, or *Default SIM*); tap it
+  to choose another SIM or go back to the default.
+- Choosing a SIM on the dialpad without ticking the box is for that one call.
+- When the remembered SIM is no longer in the phone, calls go out as usual: on the default SIM,
+  or Android asks. The choice works again once the SIM is back.
+- Phone never changes Android's default SIM. Calls other apps place themselves follow Android's
+  SIM settings; numbers they open in Phone's dialpad get the remembered SIM. Phones with one SIM
+  see none of this.
+
 ### And the usual
 
 - **Recents** grouped by number and day, missed-calls filter, SIM labels, and actions per call:
   message, remind me to call back, add or open contact, block, copy, delete.
 - **Contacts** with search by name or number, **Favorites** (starred contacts) one tap away.
 - **Dialpad** with T9 search of names and numbers, tones, paste (long press the number), `+`
-  (long press 0), speed dial and voicemail (long press 1–9) and a SIM choice on dual SIM phones.
+  (long press 0), speed dial and voicemail (long press 1–9) and a SIM choice on dual SIM phones,
+  remembered per number if you like.
 
 ## Permissions
 

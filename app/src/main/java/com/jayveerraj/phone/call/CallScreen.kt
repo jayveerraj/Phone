@@ -32,12 +32,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -66,6 +69,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -542,13 +546,31 @@ private fun SimChooser(call: CallUi) {
     val sims = remember { Sims.list(context) }
     val offered = remember(call) { CallManager.availableAccounts(call.call) }
     val choices = sims.filter { offered.isEmpty() || it.handle in offered }
+    val number = call.number.takeIf { !call.hidden && Numbers.key(it).isNotEmpty() }
+    var rememberSim by rememberSaveable { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         choices.forEach { sim ->
             Surface(
                 color = Color.White.copy(alpha = 0.1f), contentColor = Color.White, shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { CallManager.selectAccount(call.call, sim.handle, false) },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable {
+                    if (rememberSim && number != null) context.app.rememberedSims.set(number, sim.handle)
+                    // Not Android's "remember": that would make this SIM the default for every call.
+                    CallManager.selectAccount(call.call, sim.handle, false)
+                },
             ) {
                 Text(sim.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(20.dp))
+            }
+        }
+        if (number != null) {
+            Row(
+                Modifier.toggleable(value = rememberSim, role = Role.Checkbox, onValueChange = { rememberSim = it }).padding(end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = rememberSim, onCheckedChange = null, modifier = Modifier.padding(12.dp),
+                    colors = CheckboxDefaults.colors(checkedColor = Color.White, uncheckedColor = Color.White.copy(alpha = 0.7f), checkmarkColor = Color.Black),
+                )
+                Text(stringResource(R.string.remember_sim_for_number), style = MaterialTheme.typography.bodyLarge, color = Color.White)
             }
         }
         Spacer(Modifier.height(20.dp))
