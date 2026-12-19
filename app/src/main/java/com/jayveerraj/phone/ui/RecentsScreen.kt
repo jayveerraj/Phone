@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,12 +68,15 @@ fun RecentsTab(viewModel: MainViewModel, block: (String) -> Unit) {
     val loaded by viewModel.loaded.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val recordings by viewModel.recordings.collectAsStateWithLifecycle()
+    val reminders by viewModel.reminders.collectAsStateWithLifecycle()
     val player = rememberRecordingPlayer()
 
     var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
     var missedOnly by rememberSaveable { mutableStateOf(false) }
     var replyTo by remember { mutableStateOf<String?>(null) }
     var confirmBlock by remember { mutableStateOf<String?>(null) }
+    /** The number and name to set a call back reminder for. */
+    var remindFor by remember { mutableStateOf<Pair<String, String?>?>(null) }
 
     if (!loaded) return
     if (!CallLogRepository(context).hasPermission()) {
@@ -82,6 +86,15 @@ fun RecentsTab(viewModel: MainViewModel, block: (String) -> Unit) {
     val shown = if (missedOnly) recents.filter { group -> group.entries.any { it.type == Calls.MISSED_TYPE } } else recents
 
     Column {
+        UpcomingReminders(
+            reminders = reminders,
+            byNumber = byNumber,
+            onCall = { reminder ->
+                viewModel.cancelReminder(reminder)
+                Dialer.call(context, reminder.number)
+            },
+            onCancel = viewModel::cancelReminder,
+        )
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !missedOnly, onClick = { missedOnly = false }, label = { Text(stringResource(R.string.filter_all)) })
             FilterChip(selected = missedOnly, onClick = { missedOnly = true }, label = { Text(stringResource(R.string.filter_missed)) })
@@ -108,6 +121,7 @@ fun RecentsTab(viewModel: MainViewModel, block: (String) -> Unit) {
                     onToggle = { expanded = if (expanded == group.key) null else group.key },
                     onCall = { Dialer.call(context, number) },
                     onMessage = { replyTo = number },
+                    onRemind = { remindFor = number to (contact?.name ?: group.latest.cachedName) },
                     onContact = {
                         if (contact != null) Dialer.open(context, Intent(Intent.ACTION_VIEW, contact.uri))
                         else Dialer.open(context, Dialer.addContactIntent(number))
@@ -125,15 +139,18 @@ fun RecentsTab(viewModel: MainViewModel, block: (String) -> Unit) {
     }
 
     replyTo?.let { number ->
-        QuickReplySheet(
-            replies = settings.quickReplies,
-            whatsApp = Messaging.whatsAppPackage(context) != null,
-            onSms = { text -> replyTo = null; Dialer.open(context, Messaging.smsIntent(number, text)) },
-            onWhatsApp = { text ->
-                replyTo = null
-                Messaging.whatsAppIntent(context, number, text)?.let { Dialer.open(context, it) }
+        ReplyToNumberSheet(number, settings.quickReplies, onDismiss = { replyTo = null })
+    }
+    remindFor?.let { (number, name) ->
+        val resources = LocalResources.current
+        RemindMeDialog(
+            text = stringResource(R.string.remind_me_text, name ?: Messaging.format(context, number)),
+            onPick = { after ->
+                remindFor = null
+                val at = viewModel.remind(number, name, after)
+                Toast.makeText(context, resources.getString(R.string.reminder_set, reminderTime(context, at)), Toast.LENGTH_SHORT).show()
             },
-            onDismiss = { replyTo = null },
+            onDismiss = { remindFor = null },
         )
     }
     confirmBlock?.let { number ->
@@ -164,6 +181,7 @@ private fun RecentRow(
     onToggle: () -> Unit,
     onCall: () -> Unit,
     onMessage: () -> Unit,
+    onRemind: () -> Unit,
     onContact: () -> Unit,
     onBlock: () -> Unit,
     onCopy: () -> Unit,
@@ -231,6 +249,7 @@ private fun RecentRow(
                 }
                 if (!hidden) {
                     Action(PhoneIcons.Sms, stringResource(R.string.message), onMessage)
+                    Action(PhoneIcons.Alarm, stringResource(R.string.remind_me), onRemind)
                     Action(if (contact != null) Icons.Filled.Person else PhoneIcons.PersonAdd, stringResource(if (contact != null) R.string.view_contact else R.string.add_contact), onContact)
                     Action(PhoneIcons.Block, stringResource(R.string.block), onBlock)
                     Action(PhoneIcons.Copy, stringResource(R.string.copy_number), onCopy)

@@ -25,11 +25,13 @@ import com.jayveerraj.phone.app
 import com.jayveerraj.phone.data.Blocker
 import com.jayveerraj.phone.data.Messaging
 import com.jayveerraj.phone.recording.CallRecorder
+import com.jayveerraj.phone.reminder.RemindIn
 import com.jayveerraj.phone.telecom.CallManager
 import com.jayveerraj.phone.telecom.CallUi
 import com.jayveerraj.phone.telecom.PhoneState
 import com.jayveerraj.phone.ui.MainActivity
 import com.jayveerraj.phone.ui.PhoneTheme
+import com.jayveerraj.phone.ui.reminderTime
 import kotlinx.coroutines.launch
 
 /**
@@ -181,6 +183,13 @@ class CallActivity : ComponentActivity() {
 
         override fun hasWhatsApp(): Boolean = Messaging.whatsAppPackage(applicationContext) != null
 
+        override fun remind(call: CallUi, after: RemindIn) {
+            val number = call.number ?: return
+            val reminder = app.reminders.add(number, call.caller?.name, after)
+            if (call.ringing) CallManager.decline(call.call)
+            Toast.makeText(applicationContext, getString(R.string.reminder_set, reminderTime(applicationContext, reminder.at)), Toast.LENGTH_LONG).show()
+        }
+
         override fun toggleRecording(call: CallUi) {
             if (CallRecorder.state.value is com.jayveerraj.phone.recording.RecorderState.Recording) {
                 CallRecorder.stop(applicationContext)
@@ -228,6 +237,8 @@ interface CallActions {
     fun replySms(call: CallUi, text: String)
     fun replyWhatsApp(call: CallUi, text: String)
     fun hasWhatsApp(): Boolean
+    /** Declines the call and reminds to call back after [after]. */
+    fun remind(call: CallUi, after: RemindIn)
     fun toggleRecording(call: CallUi)
     fun addCall()
 }

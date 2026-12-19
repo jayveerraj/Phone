@@ -8,6 +8,7 @@ import com.jayveerraj.phone.data.Settings
 import com.jayveerraj.phone.data.SpamWallLink
 import com.jayveerraj.phone.recording.AutoRecordTileService
 import com.jayveerraj.phone.recording.RecordingIndex
+import com.jayveerraj.phone.reminder.CallReminders
 import com.jayveerraj.phone.telecom.Notifications
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,7 @@ class PhoneApp : Application() {
     val spamWall by lazy { SpamWallLink(this) }
     val blocker by lazy { Blocker(this, spamWall) }
     val recordings by lazy { RecordingIndex(this) }
+    val reminders by lazy { CallReminders(this) }
 
     override fun onCreate() {
         super.onCreate()

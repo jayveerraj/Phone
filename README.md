@@ -58,6 +58,19 @@ you back."...):
 
 Edit the replies in *Settings → Quick replies*. Missed calls in Recents have the same replies.
 
+### Call back reminders
+
+*Remind me* on an incoming call declines it and reminds you to call back **in 15 minutes**,
+**in 1 hour** or **in 3 hours**. Every call in Recents has the same *Remind me*.
+
+- When it's time, a notification shows who to call back: tap it or *Call back* to call,
+  *Message* for the quick replies, *Dismiss* to let it go.
+- Upcoming reminders are listed at the top of Recents, to call right away or cancel.
+- Reminders survive a restart of the phone. Phone doesn't ask for the exact alarms permission,
+  so a reminder can come a few minutes late, sometimes more when the phone has been lying unused
+  or battery saver is on.
+- Sound and pop-up are set in Android's notification settings for Phone, under *Call reminders*.
+
 ### Blocking, with SpamWall
 
 - **Block** a number from an incoming call, from Recents or from a contact.
@@ -74,7 +87,7 @@ Edit the replies in *Settings → Quick replies*. Missed calls in Recents have t
 ### And the usual
 
 - **Recents** grouped by number and day, missed-calls filter, SIM labels, and actions per call:
-  message, add or open contact, block, copy, delete.
+  message, remind me to call back, add or open contact, block, copy, delete.
 - **Contacts** with search by name or number, **Favorites** (starred contacts) one tap away.
 - **Dialpad** with T9 search of names and numbers, tones, paste (long press the number), `+`
   (long press 0) and a SIM choice on dual SIM phones.
@@ -87,6 +100,7 @@ Edit the replies in *Settings → Quick replies*. Missed calls in Recents have t
 | Notifications, full screen | The incoming call screen and the call notification |
 | Microphone | Call recording, asked for when you turn it on |
 | SMS | Quick replies by SMS, asked for the first time you send one |
+| Run at startup | Setting call back reminders again after the phone restarts |
 
 Phone has no internet permission.
 

@@ -26,9 +26,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jayveerraj.phone.R
+import com.jayveerraj.phone.data.Messaging
 import com.jayveerraj.phone.data.SpamLabel
 import com.jayveerraj.spamwall.rules.RuleAction
 
@@ -76,6 +78,25 @@ fun QuickReplySheet(
             Spacer(Modifier.height(8.dp))
         }
     }
+}
+
+/**
+ * Quick replies to [number] outside a call (Recents, a call back reminder): SMS opens the
+ * messaging app with the reply typed in, WhatsApp the chat.
+ */
+@Composable
+fun ReplyToNumberSheet(number: String, replies: List<String>, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    QuickReplySheet(
+        replies = replies,
+        whatsApp = Messaging.whatsAppPackage(context) != null,
+        onSms = { text -> onDismiss(); Dialer.open(context, Messaging.smsIntent(number, text)) },
+        onWhatsApp = { text ->
+            onDismiss()
+            Messaging.whatsAppIntent(context, number, text)?.let { Dialer.open(context, it) }
+        },
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable

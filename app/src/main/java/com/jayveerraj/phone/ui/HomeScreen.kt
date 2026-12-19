@@ -77,6 +77,8 @@ fun HomeScreen(viewModel: MainViewModel, setup: Setup, activity: MainActivity, o
 
     val dialRequest by activity.dialRequest.collectAsStateWithLifecycle()
     val tabRequest by activity.tabRequest.collectAsStateWithLifecycle()
+    val replyRequest by activity.replyRequest.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     LaunchedEffect(dialRequest) {
         dialRequest?.let {
             dialpad = it
@@ -165,6 +167,11 @@ fun HomeScreen(viewModel: MainViewModel, setup: Setup, activity: MainActivity, o
                 },
             )
         }
+    }
+
+    // From a call back reminder's Message button.
+    replyRequest?.let { number ->
+        ReplyToNumberSheet(number, settings.quickReplies, onDismiss = { activity.replyRequest.value = null })
     }
 }
 

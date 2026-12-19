@@ -88,6 +88,7 @@ import com.jayveerraj.phone.ui.Avatar
 import com.jayveerraj.phone.ui.HangUpRed
 import com.jayveerraj.phone.ui.PhoneIcons
 import com.jayveerraj.phone.ui.QuickReplySheet
+import com.jayveerraj.phone.ui.RemindMeDialog
 import com.jayveerraj.phone.ui.spamText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -260,11 +261,13 @@ private fun IncomingControls(call: CallUi, waiting: Boolean, actions: CallAction
     val keyguard = remember { context.getSystemService(KeyguardManager::class.java) }
     var showReplies by rememberSaveable { mutableStateOf(false) }
     var confirmBlock by rememberSaveable { mutableStateOf(false) }
+    var showRemind by rememberSaveable { mutableStateOf(false) }
     val replies by context.app.settings.state.collectAsStateWithLifecycle()
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
             if (!call.hidden) SmallAction(PhoneIcons.Sms, stringResource(R.string.message)) { showReplies = true }
+            if (!call.hidden) SmallAction(PhoneIcons.Alarm, stringResource(R.string.remind_me)) { showRemind = true }
             SmallAction(PhoneIcons.Silence, stringResource(R.string.silence)) { actions.silence() }
             if (!call.hidden) SmallAction(PhoneIcons.Block, stringResource(R.string.block)) { confirmBlock = true }
         }
@@ -299,6 +302,13 @@ private fun IncomingControls(call: CallUi, waiting: Boolean, actions: CallAction
             onSms = { showReplies = false; actions.replySms(call, it) },
             onWhatsApp = { showReplies = false; actions.replyWhatsApp(call, it) },
             onDismiss = { showReplies = false },
+        )
+    }
+    if (showRemind) {
+        RemindMeDialog(
+            text = stringResource(R.string.remind_me_call_text, Notifications.displayName(context, call)),
+            onPick = { after -> showRemind = false; actions.remind(call, after) },
+            onDismiss = { showRemind = false },
         )
     }
     if (confirmBlock) {

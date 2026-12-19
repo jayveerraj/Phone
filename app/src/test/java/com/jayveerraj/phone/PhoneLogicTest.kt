@@ -7,6 +7,9 @@ import com.jayveerraj.phone.data.Recents
 import com.jayveerraj.phone.data.SettingsState
 import com.jayveerraj.phone.recording.AutoRecordTap
 import com.jayveerraj.phone.recording.autoRecordTap
+import com.jayveerraj.phone.reminder.CallReminder
+import com.jayveerraj.phone.reminder.RemindIn
+import com.jayveerraj.phone.reminder.Reminders
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -98,5 +101,47 @@ class SettingsTest {
         assertEquals(AutoRecordTap.OPEN_SETTINGS, autoRecordTap(autoRecord = false, micGranted = false))
         assertEquals(AutoRecordTap.TURN_OFF, autoRecordTap(autoRecord = true, micGranted = true))
         assertEquals(AutoRecordTap.TURN_OFF, autoRecordTap(autoRecord = true, micGranted = false))
+    }
+}
+
+class CallRemindersTest {
+    @Test
+    fun remindersComeDueAfterTheChosenTime() {
+        val now = 1_700_000_000_000L
+        assertEquals(now + 15 * 60_000, Reminders.dueAt(now, RemindIn.MINUTES_15))
+        assertEquals(now + 60 * 60_000, Reminders.dueAt(now, RemindIn.HOUR_1))
+        assertEquals(now + 3 * 60 * 60_000, Reminders.dueAt(now, RemindIn.HOURS_3))
+    }
+
+    @Test
+    fun storageKeepsEveryFieldIncludingMissingNamesAndOddCharacters() {
+        val reminders = listOf(
+            CallReminder(1, "+91 98765 43210", "Ann \"Lee\", [work]\n", 2_000),
+            CallReminder(2, "*123#", null, 3_000),
+        )
+        assertEquals(reminders, Reminders.decode(Reminders.encode(reminders)))
+    }
+
+    @Test
+    fun unreadableOrIncompleteStorageIsSkipped() {
+        assertEquals(emptyList<CallReminder>(), Reminders.decode(null))
+        assertEquals(emptyList<CallReminder>(), Reminders.decode("not json"))
+        val decoded = Reminders.decode("""[{"id":1,"number":"","at":5},{"id":2,"number":"123"},{"id":3,"number":"456","at":7},4]""")
+        assertEquals(listOf(CallReminder(3, "456", null, 7)), decoded)
+    }
+
+    @Test
+    fun oneReminderPerNumberSoonestFirst() {
+        val first = CallReminder(1, "+919876543210", null, 5_000)
+        val other = CallReminder(2, "+911111111111", null, 9_000)
+        val again = CallReminder(3, "098765 43210", "Ann", 7_000)
+        assertEquals(listOf(again, other), Reminders.add(listOf(first, other), again))
+    }
+
+    @Test
+    fun idsStayUniqueWithinTheSameMillisecond() {
+        val existing = listOf(CallReminder(1_000, "1", null, 1))
+        assertEquals(1_001L, Reminders.nextId(existing, 1_000))
+        assertEquals(5_000L, Reminders.nextId(existing, 5_000))
     }
 }

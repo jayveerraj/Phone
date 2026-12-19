@@ -18,6 +18,8 @@ import com.jayveerraj.phone.data.Recents
 import com.jayveerraj.phone.data.Sim
 import com.jayveerraj.phone.data.Sims
 import com.jayveerraj.phone.data.SpamLabel
+import com.jayveerraj.phone.reminder.CallReminder
+import com.jayveerraj.phone.reminder.RemindIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -34,6 +36,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val settings = app.settings.state
     val spamWall = app.spamWall.status
     val recordings = app.recordings.items
+    val reminders = app.reminders.items
+
+    /** Reminds to call [number] back after [after]; returns when. */
+    fun remind(number: String, name: String?, after: RemindIn): Long = app.reminders.add(number, name, after).at
+
+    fun cancelReminder(reminder: CallReminder) = app.reminders.remove(reminder.id)
 
     private val _recents = MutableStateFlow<List<RecentGroup>>(emptyList())
     val recents: StateFlow<List<RecentGroup>> = _recents.asStateFlow()

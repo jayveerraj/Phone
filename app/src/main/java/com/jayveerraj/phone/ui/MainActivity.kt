@@ -21,6 +21,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.jayveerraj.phone.app
+import com.jayveerraj.phone.reminder.CallReminder
+import com.jayveerraj.phone.reminder.ReminderReceiver
+import com.jayveerraj.phone.telecom.Notifications
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** What still keeps Phone from working fully, shown as cards on Home and in Settings. */
@@ -44,6 +47,8 @@ class MainActivity : ComponentActivity() {
     /** A number to open the dialpad with (from a tel: link or "Add call"); "" opens it empty. */
     val dialRequest = MutableStateFlow<String?>(null)
     val tabRequest = MutableStateFlow<Tab?>(null)
+    /** A number to show the quick replies for (from a call back reminder's *Message*). */
+    val replyRequest = MutableStateFlow<String?>(null)
 
     private var setup by mutableStateOf(Setup())
     private val stack = mutableStateListOf(Screen.HOME)
@@ -68,8 +73,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handle(intent)
+        handle(intent, fresh = savedInstanceState == null)
         updateSetup()
+        // Alarms are gone after a force stop; opening Phone brings the call back reminders back.
+        app.reminders.rescheduleAll()
         setContent {
             PhoneTheme {
                 val screen = stack.last()
@@ -89,7 +96,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handle(intent)
+        handle(intent, fresh = true)
     }
 
     override fun onResume() {
@@ -98,10 +105,26 @@ class MainActivity : ComponentActivity() {
         viewModel.refreshSpamWall()
     }
 
-    private fun handle(intent: Intent?) {
+    /**
+     * [fresh] is false when the activity is recreated (rotation) with the intent it was started
+     * with; reminder actions then already happened and must not call or open the replies again.
+     */
+    private fun handle(intent: Intent?, fresh: Boolean) {
         intent ?: return
         val screen = intent.getStringExtra(EXTRA_SCREEN)?.let { name -> Screen.entries.firstOrNull { it.name == name } }
         when {
+            intent.action == ACTION_REMINDER_CALL || intent.action == ACTION_REMINDER_MESSAGE -> {
+                val replay = !fresh || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+                val number = intent.getStringExtra(EXTRA_NUMBER)
+                if (replay || number.isNullOrBlank()) return
+                Notifications.cancelReminder(this, intent.getLongExtra(EXTRA_REMINDER_ID, -1))
+                if (intent.action == ACTION_REMINDER_CALL) {
+                    Dialer.call(this, number)
+                } else {
+                    while (stack.size > 1) stack.removeAt(stack.lastIndex)
+                    replyRequest.value = number
+                }
+            }
             screen != null -> {
                 while (stack.size > 1) stack.removeAt(stack.lastIndex)
                 if (screen != Screen.HOME) stack.add(screen)
@@ -176,8 +199,12 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        const val ACTION_REMINDER_CALL = "com.jayveerraj.phone.action.REMINDER_CALL"
+        const val ACTION_REMINDER_MESSAGE = "com.jayveerraj.phone.action.REMINDER_MESSAGE"
         private const val EXTRA_DIALPAD = "open_dialpad"
         private const val EXTRA_SCREEN = "open_screen"
+        private const val EXTRA_NUMBER = "number"
+        private const val EXTRA_REMINDER_ID = "reminder_id"
 
         fun dialpadIntent(context: Context): Intent = Intent(context, MainActivity::class.java)
             .putExtra(EXTRA_DIALPAD, true)
@@ -186,6 +213,15 @@ class MainActivity : ComponentActivity() {
         /** Opens Phone on [screen], with Home below it for Back. */
         fun screenIntent(context: Context, screen: Screen): Intent = Intent(context, MainActivity::class.java)
             .putExtra(EXTRA_SCREEN, screen.name)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** A call back reminder's [ACTION_REMINDER_CALL] or [ACTION_REMINDER_MESSAGE], for its notification. */
+        fun reminderIntent(context: Context, action: String, reminder: CallReminder): Intent = Intent(context, MainActivity::class.java)
+            .setAction(action)
+            // The data keeps the PendingIntents of different reminders apart.
+            .setData(Uri.fromParts(ReminderReceiver.SCHEME, reminder.id.toString(), null))
+            .putExtra(EXTRA_NUMBER, reminder.number)
+            .putExtra(EXTRA_REMINDER_ID, reminder.id)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

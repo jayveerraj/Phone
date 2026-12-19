@@ -6,21 +6,29 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import com.jayveerraj.phone.R
 import com.jayveerraj.phone.call.CallActivity
 import com.jayveerraj.phone.data.Messaging
+import com.jayveerraj.phone.reminder.CallReminder
+import com.jayveerraj.phone.reminder.ReminderReceiver
+import com.jayveerraj.phone.ui.MainActivity
 
 object Notifications {
     /** Rings the screen awake: heads-up and full screen. Silent, because Telecom plays the ringtone. */
     const val CHANNEL_INCOMING = "incoming_calls"
     const val CHANNEL_ONGOING = "ongoing_calls"
     const val CHANNEL_RECORDING = "recording"
+    /** "Remind me to call back": heads-up with the default sound, like any reminder. */
+    const val CHANNEL_REMINDERS = "call_reminders"
 
     const val ID_CALL = 1
     const val ID_RECORDING = 2
     const val ID_RECORDING_FAILED = 3
+    /** With a tag per reminder ([reminderTag]), so each reminder has its own notification. */
+    const val ID_REMINDER = 4
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -39,8 +47,51 @@ object Notifications {
                 NotificationChannel(CHANNEL_RECORDING, context.getString(R.string.channel_recording), NotificationManager.IMPORTANCE_LOW).apply {
                     setSound(null, null)
                 },
+                NotificationChannel(CHANNEL_REMINDERS, context.getString(R.string.channel_reminders), NotificationManager.IMPORTANCE_HIGH),
             )
         )
+    }
+
+    /** Reminds to call back [reminder]'s number: tap or *Call back* calls, *Message* opens the quick replies. */
+    fun reminder(context: Context, reminder: CallReminder, name: String?): Notification {
+        val number = Messaging.format(context, reminder.number)
+        val callBack = PendingIntent.getActivity(
+            context, 0, MainActivity.reminderIntent(context, MainActivity.ACTION_REMINDER_CALL, reminder),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val message = PendingIntent.getActivity(
+            context, 0, MainActivity.reminderIntent(context, MainActivity.ACTION_REMINDER_MESSAGE, reminder),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val dismiss = PendingIntent.getBroadcast(
+            context, 0,
+            Intent(context, ReminderReceiver::class.java)
+                .setAction(ReminderReceiver.ACTION_DISMISS)
+                .setData(Uri.fromParts(ReminderReceiver.SCHEME, reminder.id.toString(), null))
+                .putExtra(ReminderReceiver.EXTRA_ID, reminder.id),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val text = context.getString(R.string.reminder_text)
+        return NotificationCompat.Builder(context, CHANNEL_REMINDERS)
+            .setSmallIcon(R.drawable.ic_stat_call)
+            .setContentTitle(name ?: number)
+            .setContentText(if (name != null) context.getString(R.string.reminder_text_with_number, text, number) else text)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setWhen(reminder.at)
+            .setShowWhen(true)
+            .setContentIntent(callBack)
+            .setAutoCancel(true)
+            .addAction(0, context.getString(R.string.call_back), callBack)
+            .addAction(0, context.getString(R.string.message), message)
+            .addAction(0, context.getString(R.string.dismiss), dismiss)
+            .build()
+    }
+
+    fun reminderTag(id: Long): String = "reminder:$id"
+
+    fun cancelReminder(context: Context, id: Long) {
+        context.getSystemService(NotificationManager::class.java).cancel(reminderTag(id), ID_REMINDER)
     }
 
     /**

@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Turns the screen off at the ear during calls. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Sets the alarms of call back reminders again after a restart. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
         <!-- SpamWall, for blocking and spam labels when the user connects Phone to it. -->
@@ -123,5 +125,14 @@
         <receiver
             android:name=".telecom.CallActionReceiver"
             android:exported="false" />
+
+        <!-- Call back reminders: their alarms, Dismiss, and setting the alarms again after a restart. -->
+        <receiver
+            android:name=".reminder.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
