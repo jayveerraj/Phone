@@ -437,7 +437,6 @@ private fun PillButton(label: String, description: String, color: Color, onClick
 @Composable
 private fun IncomingControls(call: CallUi, waiting: Boolean, actions: CallActions) {
     val context = LocalContext.current
-    val keyguard = remember { context.getSystemService(KeyguardManager::class.java) }
     var showReplies by rememberSaveable { mutableStateOf(false) }
     var confirmBlock by rememberSaveable { mutableStateOf(false) }
     var showRemind by rememberSaveable { mutableStateOf(false) }
@@ -456,14 +455,6 @@ private fun IncomingControls(call: CallUi, waiting: Boolean, actions: CallAction
                 RoundAction(PhoneIcons.CallEnd, stringResource(R.string.decline), HangUpRed) { CallManager.decline(call.call) }
                 RoundAction(PhoneIcons.Pause, stringResource(R.string.hold_and_answer), AnswerGreen) { CallManager.answer(call.call) }
                 RoundAction(PhoneIcons.Swap, stringResource(R.string.end_and_answer), AnswerGreen) { CallManager.endAndAnswer(call.call) }
-            }
-            // Like an iPhone: a slider while locked (no answering from a pocket), buttons otherwise.
-            keyguard.isKeyguardLocked -> {
-                SlideToAnswer(onAnswer = { CallManager.answer(call.call) }, onDecline = { CallManager.decline(call.call) })
-                Spacer(Modifier.height(20.dp))
-                TextButton(onClick = { CallManager.decline(call.call) }) {
-                    Text(stringResource(R.string.decline), color = Color.White.copy(alpha = 0.8f))
-                }
             }
             else -> Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
                 RoundAction(PhoneIcons.CallEnd, stringResource(R.string.decline), HangUpRed) { CallManager.decline(call.call) }
@@ -500,61 +491,6 @@ private fun IncomingControls(call: CallUi, waiting: Boolean, actions: CallAction
             },
             dismissButton = { TextButton(onClick = { confirmBlock = false }) { Text(stringResource(android.R.string.cancel)) } },
         )
-    }
-}
-
-/** Drag the green handle to the end to answer. */
-@Composable
-private fun SlideToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val offset = remember { Animatable(0f) }
-    val answerLabel = stringResource(R.string.answer)
-    val declineLabel = stringResource(R.string.decline)
-    BoxWithConstraints(
-        Modifier
-            .fillMaxWidth()
-            .height(76.dp)
-            .background(Color.White.copy(alpha = 0.12f), CircleShape)
-            .semantics {
-                customActions = listOf(
-                    CustomAccessibilityAction(answerLabel) { onAnswer(); true },
-                    CustomAccessibilityAction(declineLabel) { onDecline(); true },
-                )
-            },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        val density = LocalDensity.current
-        val thumb = 64.dp
-        val max = with(density) { (maxWidth - thumb - 12.dp).toPx() }
-        Text(
-            stringResource(R.string.slide_to_answer),
-            color = Color.White.copy(alpha = (1f - offset.value / max).coerceIn(0f, 1f) * 0.85f),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(start = thumb),
-        )
-        Box(
-            Modifier
-                .padding(6.dp)
-                .offset { IntOffset(offset.value.roundToInt(), 0) }
-                .size(thumb)
-                .background(AnswerGreen, CircleShape)
-                .draggable(
-                    orientation = Orientation.Horizontal,
-                    state = rememberDraggableState { delta -> scope.launch { offset.snapTo((offset.value + delta).coerceIn(0f, max)) } },
-                    onDragStopped = {
-                        if (offset.value > max * 0.8f) {
-                            offset.animateTo(max)
-                            onAnswer()
-                        } else {
-                            offset.animateTo(0f)
-                        }
-                    },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Filled.Call, contentDescription = null, tint = Color.White)
-        }
     }
 }
 
